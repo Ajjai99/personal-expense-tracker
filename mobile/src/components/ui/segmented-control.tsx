@@ -48,6 +48,7 @@ export default function SegmentedControl<T extends string>({
           <Pressable
             key={option.value}
             accessibilityRole="tab"
+            accessibilityLabel={option.label}
             accessibilityState={{ selected: active }}
             onPress={() => onChange(option.value)}
             style={({ pressed }) => [

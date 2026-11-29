@@ -18,6 +18,7 @@ export default function Chip({ label, selected = false, onPress, icon }: ChipPro
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [

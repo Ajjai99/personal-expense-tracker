@@ -30,7 +30,8 @@ export default function GradientButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.wrapper,
-        (pressed || disabled) && styles.dimmed,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
         style,
       ]}
     >
@@ -52,8 +53,11 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     overflow: "hidden",
   },
-  dimmed: {
+  pressed: {
     opacity: 0.85,
+  },
+  disabled: {
+    opacity: 0.4,
   },
   gradient: {
     flex: 1,
