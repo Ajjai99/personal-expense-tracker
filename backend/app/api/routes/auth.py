@@ -5,7 +5,9 @@ from fastapi import APIRouter, status
 from app.api.deps import CurrentUser, SessionDep, SettingsDep
 from app.schemas.auth import (
     AuthResponse,
+    ChangePasswordRequest,
     LoginRequest,
+    ProfileUpdate,
     RefreshRequest,
     RegisterRequest,
     TokenPair,
@@ -46,3 +48,17 @@ async def logout(body: RefreshRequest, session: SessionDep) -> None:
 async def me(user: CurrentUser) -> UserRead:
     """The signed-in user's profile."""
     return UserRead.model_validate(user)
+
+
+@router.patch("/me")
+async def update_me(body: ProfileUpdate, user: CurrentUser, session: SessionDep) -> UserRead:
+    """Change your name and/or email (a new email requires `currentPassword`)."""
+    return await auth_service.update_profile(session, user, body)
+
+
+@router.post("/me/password")
+async def change_password(
+    body: ChangePasswordRequest, user: CurrentUser, session: SessionDep, settings: SettingsDep
+) -> TokenPair:
+    """Change your password. Other devices are signed out; this one gets new tokens."""
+    return await auth_service.change_password(session, user, body, settings)
