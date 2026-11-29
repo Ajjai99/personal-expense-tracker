@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { Alert, SectionList, StyleSheet, Text, View } from "react-native";
+import { Alert, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import EmptyState from "@/components/ui/empty-state";
+import { toApiError } from "@/services/api-error";
 import { useFinanceStore } from "@/store/finance-store";
 import {
   filterTransactions,
@@ -18,13 +20,17 @@ import TransactionRow from "./transaction-row";
 
 /**
  * Activity tab: every transaction, newest first, grouped by day.
- * Users can search, filter by type, and long-press a row to delete it.
+ * Users can search, filter by type, pull to refresh, and long-press a row to delete it.
  */
 export default function ActivityScreen() {
   const transactions = useFinanceStore((state) => state.transactions);
   const categories = useFinanceStore((state) => state.categories);
   const accounts = useFinanceStore((state) => state.accounts);
   const deleteTransaction = useFinanceStore((state) => state.deleteTransaction);
+  const status = useFinanceStore((state) => state.status);
+  const error = useFinanceStore((state) => state.error);
+  const isRefreshing = useFinanceStore((state) => state.isRefreshing);
+  const load = useFinanceStore((state) => state.load);
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<TransactionFilter>("all");
@@ -46,9 +52,37 @@ export default function ActivityScreen() {
       {
         text: "Delete",
         style: "destructive",
-        onPress: () => deleteTransaction(transaction.id),
+        onPress: () => void deleteWithFeedback(transaction.id),
       },
     ]);
+  }
+
+  /** The row disappears immediately; if the server refuses, it comes back with a message. */
+  async function deleteWithFeedback(id: string) {
+    try {
+      await deleteTransaction(id);
+    } catch (deleteError) {
+      Alert.alert("Couldn't delete", toApiError(deleteError).message);
+    }
+  }
+
+  /** What the list shows when it has no rows: loading, an error, or an empty hint. */
+  function renderEmpty() {
+    if (status === "idle" || status === "loading") return <LoadingState />;
+    if (status === "error") return <ErrorState message={error ?? ""} onRetry={() => void load()} />;
+    return isFiltering ? (
+      <EmptyState
+        icon="search-outline"
+        title="No matching transactions"
+        message="Try a different search or filter."
+      />
+    ) : (
+      <EmptyState
+        icon="receipt-outline"
+        title="No transactions yet"
+        message="Tap + to add your first expense."
+      />
+    );
   }
 
   return (
@@ -85,20 +119,14 @@ export default function ActivityScreen() {
           />
         )}
         ItemSeparatorComponent={RowSeparator}
-        ListEmptyComponent={
-          isFiltering ? (
-            <EmptyState
-              icon="search-outline"
-              title="No matching transactions"
-              message="Try a different search or filter."
-            />
-          ) : (
-            <EmptyState
-              icon="receipt-outline"
-              title="No transactions yet"
-              message="Tap + to add your first expense."
-            />
-          )
+        ListEmptyComponent={renderEmpty()}
+        // Pull down to reload from the server.
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => void load()}
+            tintColor={Colors.primaryLight}
+          />
         }
       />
     </SafeAreaView>

@@ -13,7 +13,8 @@ interface BudgetStatusCardProps {
 
 /** Tappable summary of this month's budgets, e.g. "4 of 5 budgets on track". */
 export default function BudgetStatusCard({ onTrack, total, onPress }: BudgetStatusCardProps) {
-  const subtitle = `${onTrack} of ${total} budgets on track`;
+  const subtitle =
+    total === 0 ? "No budgets yet. Set one up" : `${onTrack} of ${total} budgets on track`;
 
   return (
     <Pressable

@@ -18,6 +18,7 @@ import FormError from "@/components/ui/form-error";
 import GradientButton from "@/components/ui/gradient-button";
 import IconInput from "@/components/ui/icon-input";
 import SegmentedControl, { type SegmentOption } from "@/components/ui/segmented-control";
+import { useAuthStore } from "@/store/auth-store";
 import { Colors, FontSize, Gradients, Spacing } from "@/theme";
 
 import type { AuthCredentials, AuthMode } from "../types";
@@ -57,6 +58,8 @@ interface AuthScreenProps {
  */
 export default function AuthScreen({ mode }: AuthScreenProps) {
   const router = useRouter();
+  const login = useAuthStore((state) => state.login);
+  const register = useAuthStore((state) => state.register);
   const isLogin = mode === "login";
 
   const { values, setField, error, isSubmitting, submit } = useAuthForm(
@@ -71,20 +74,13 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
   const confirmPasswordRef = useRef<TextInputInstance>(null);
 
   /**
-   * Runs after the form passes validation.
-   * TODO(backend): replace with calls to the FastAPI auth endpoints and store
-   * the returned tokens in SecureStore. Throwing an Error here shows its
-   * message in the form, e.g. "Incorrect email or password".
+   * Runs after the form passes validation. On success the auth store switches
+   * to "signedIn" and the route guards in `app/_layout.tsx` move the user to
+   * the dashboard. Errors from the API (e.g. "Incorrect email or password.")
+   * are thrown as `ApiError` and shown in the form by `useAuthForm`.
    */
-  async function handleAuthenticate(_credentials: AuthCredentials) {
-    if (isLogin) {
-      router.replace("/(tabs)/dashboard");
-      return;
-    }
-    Alert.alert(
-      "Registration UI ready",
-      "Registration will be connected to our FastAPI backend soon.",
-    );
+  async function handleAuthenticate(credentials: AuthCredentials) {
+    await (isLogin ? login(credentials) : register(credentials));
   }
 
   /** Switches between the Login and Register routes. */
@@ -95,7 +91,7 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
   function handleForgotPassword() {
     Alert.alert(
       "Forgot password",
-      "Password reset will be available once the backend is connected.",
+      "Password reset isn't available yet. Please contact support to reset your password.",
     );
   }
 

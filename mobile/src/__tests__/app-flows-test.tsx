@@ -1,47 +1,42 @@
 import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
 
+import { ApiError } from "@/services/api-error";
+import * as financeApi from "@/services/finance-api";
 import { useFinanceStore } from "@/store/finance-store";
-import type { Transaction } from "@/types/finance";
+import { createdOnServer, makeTransaction, signInWithData } from "@/test-utils/fixtures";
 
 /**
- * Integration tests that render the real route tree in `src/app`
- * and drive it the way a user would.
+ * Integration tests that render the real route tree in `src/app` and drive it
+ * the way a user would. The API layer is mocked; its own behaviour is unit tested.
  *
  * Note: in @testing-library/react-native v14 every fireEvent call is async.
  */
 
-const initialState = useFinanceStore.getState();
+jest.mock("@/services/finance-api");
+jest.mock("@/storage/token-storage");
 
-const fixedTransactions: Transaction[] = [
-  {
-    id: "t-coffee",
-    type: "expense",
-    amount: 45000,
-    categoryId: "dining",
-    accountId: "everyday",
-    merchant: "Starbucks Coffee",
-    date: new Date().toISOString(),
-    isRecurring: false,
-  },
-  {
-    id: "t-salary",
-    type: "income",
-    amount: 5000000,
-    categoryId: "salary",
-    accountId: "everyday",
-    merchant: "Salary",
-    date: new Date(Date.now() - 3 * 86_400_000).toISOString(),
-    isRecurring: true,
-  },
-];
+const api = jest.mocked(financeApi);
 
 beforeEach(() => {
-  useFinanceStore.setState({ ...initialState, transactions: fixedTransactions }, true);
+  jest.clearAllMocks();
+  signInWithData([
+    makeTransaction({ id: "t-coffee", merchant: "Starbucks Coffee" }),
+    makeTransaction({
+      id: "t-salary",
+      type: "income",
+      amount: 5_000_000,
+      categoryId: "salary",
+      merchant: "Salary",
+      isRecurring: true,
+      date: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+    }),
+  ]);
+  api.createTransaction.mockImplementation(async (input) => createdOnServer(input));
+  api.deleteTransaction.mockResolvedValue();
 });
 
 const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
-const pressButton = (name: string) =>
-  fireEvent.press(screen.getByRole("button", { name }));
+const pressButton = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
 
 async function typeAmount(digits: string) {
   for (const digit of digits) {
@@ -52,7 +47,7 @@ async function typeAmount(digits: string) {
 const latestTransaction = () => useFinanceStore.getState().transactions[0];
 
 describe("Add expense flow", () => {
-  it("opens from the tab bar, saves an expense and returns", async () => {
+  it("opens from the tab bar, saves to the server and returns", async () => {
     const router = await renderRouter("src/app", { initialUrl: "/dashboard" });
 
     await press("Add transaction");
@@ -69,25 +64,39 @@ describe("Add expense flow", () => {
     await pressButton("Add Expense");
 
     expect(router.getPathname()).toBe("/dashboard");
-    expect(latestTransaction()).toMatchObject({
-      type: "expense",
-      amount: 45000,
-      categoryId: "dining",
-      accountId: "everyday",
-      merchant: "Morning coffee",
-      note: undefined,
-    });
+    expect(api.createTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "expense",
+        amount: 45000,
+        categoryId: "dining",
+        accountId: "everyday",
+        merchant: "Morning coffee",
+      }),
+    );
+    expect(latestTransaction()).toMatchObject({ merchant: "Morning coffee", amount: 45000 });
+  });
+
+  it("stays open and shows the server's message when saving fails", async () => {
+    api.createTransaction.mockRejectedValue(new ApiError(NETWORK_MESSAGE));
+    const router = await renderRouter("src/app", { initialUrl: "/add-expense" });
+
+    await typeAmount("99");
+    await pressButton("Dining");
+    await pressButton("Add Expense");
+
+    expect(router.getPathname()).toBe("/add-expense");
+    expect(screen.getByText(NETWORK_MESSAGE)).toBeTruthy();
+    expect(latestTransaction().id).toBe("t-coffee"); // nothing added locally
   });
 
   it("does not save until an amount and a category are chosen", async () => {
     const router = await renderRouter("src/app", { initialUrl: "/add-expense" });
-    const before = useFinanceStore.getState().transactions.length;
 
     await pressButton("Add Expense"); // no amount, no category
     await typeAmount("100");
     await pressButton("Add Expense"); // amount but no category
 
-    expect(useFinanceStore.getState().transactions).toHaveLength(before);
+    expect(api.createTransaction).not.toHaveBeenCalled();
     expect(router.getPathname()).toBe("/add-expense");
   });
 
@@ -116,7 +125,7 @@ describe("Add expense flow", () => {
 
     expect(latestTransaction()).toMatchObject({
       type: "income",
-      amount: 3000000,
+      amount: 3_000_000,
       categoryId: "freelance",
     });
   });
@@ -181,13 +190,26 @@ describe("Activity screen", () => {
     await press("Add transaction");
     await typeAmount("99");
     await pressButton("Health");
-    await fireEvent.changeText(
-      screen.getByPlaceholderText("Add a note (optional)"),
-      "Pharmacy",
-    );
+    await fireEvent.changeText(screen.getByPlaceholderText("Add a note (optional)"), "Pharmacy");
     await pressButton("Add Expense");
 
     expect(screen.getByText("Pharmacy")).toBeTruthy();
     expect(screen.getByText("-₹99")).toBeTruthy();
   });
+
+  it("shows a retry screen when the first load fails", async () => {
+    useFinanceStore.setState({ status: "error", error: NETWORK_MESSAGE, transactions: [] });
+    api.fetchCategories.mockResolvedValue([]);
+    api.fetchAccounts.mockResolvedValue([]);
+    api.fetchBudgets.mockResolvedValue([]);
+    api.fetchAllTransactions.mockResolvedValue([makeTransaction({ merchant: "Loaded later" })]);
+
+    await renderRouter("src/app", { initialUrl: "/activity" });
+    expect(screen.getByText(NETWORK_MESSAGE)).toBeTruthy();
+
+    await pressButton("Try again");
+    expect(screen.getByText("Loaded later")).toBeTruthy();
+  });
 });
+
+const NETWORK_MESSAGE = "Can't reach the server. Check your internet connection and try again.";

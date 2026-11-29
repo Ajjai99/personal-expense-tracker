@@ -1,11 +1,13 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Card from "@/components/ui/card";
+import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import SegmentedControl, { type SegmentOption } from "@/components/ui/segmented-control";
-import { demoUser } from "@/data/defaults";
+import { useAuthStore } from "@/store/auth-store";
+import { useFinanceStore } from "@/store/finance-store";
 import type { Period } from "@/store/selectors";
 import { Colors, FontSize, Spacing } from "@/theme";
 import { formatMoney } from "@/utils/format";
@@ -33,12 +35,30 @@ const PERIOD_OPTIONS: SegmentOption<Period>[] = [
  */
 export default function DashboardScreen() {
   const router = useRouter();
+  const userName = useAuthStore((state) => state.user?.name ?? "");
+  const status = useFinanceStore((state) => state.status);
+  const error = useFinanceStore((state) => state.error);
+  const isRefreshing = useFinanceStore((state) => state.isRefreshing);
+  const load = useFinanceStore((state) => state.load);
   const [period, setPeriod] = useState<Period>("month");
   // `null` means "follow the latest point", which also tracks newly added data.
   const [selectedPoint, setSelectedPoint] = useState<number | null>(null);
 
   const data = useDashboardData(period);
   const { income, expenses, net } = data.totals;
+
+  // First load in progress, or it failed with nothing to show yet.
+  if (status === "idle" || status === "loading" || status === "error") {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={["top"]}>
+        {status === "error" ? (
+          <ErrorState message={error ?? ""} onRetry={() => void load()} />
+        ) : (
+          <LoadingState label="Loading your finances…" />
+        )}
+      </SafeAreaView>
+    );
+  }
 
   function handlePeriodChange(next: Period) {
     setPeriod(next);
@@ -54,11 +74,16 @@ export default function DashboardScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        // Pull down to reload from the server.
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => void load()}
+            tintColor={Colors.primaryLight}
+          />
+        }
       >
-        <DashboardHeader
-          name={demoUser.name}
-          onNotificationsPress={handleNotificationsPress}
-        />
+        <DashboardHeader name={userName} onNotificationsPress={handleNotificationsPress} />
 
         {/* Net cash flow: headline amount, trend vs previous period, chart */}
         <View style={styles.cashFlowSection}>

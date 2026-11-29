@@ -1,9 +1,38 @@
-import { Stack } from "expo-router";
+import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
 
+import { useAuthStore } from "@/store/auth-store";
 import { Colors } from "@/theme";
 
+// Keep the native splash screen up until we know whether the user is signed in,
+// so they never see the login screen flash before their dashboard.
+void SplashScreen.preventAutoHideAsync();
+
+/** When a protected screen becomes unavailable, go to `index`, which redirects. */
+export const unstable_settings = {
+  anchor: "index",
+};
+
+/**
+ * Root navigator.
+ *
+ * `Stack.Protected` decides which screens exist for the current auth state:
+ * signed-out users can only reach (auth); signed-in users can only reach the app.
+ * Logging in or out flips the guards and Expo Router redirects automatically.
+ */
 export default function RootLayout() {
+  const status = useAuthStore((state) => state.status);
+  const restoreSession = useAuthStore((state) => state.restoreSession);
+
+  useEffect(() => {
+    void restoreSession();
+  }, [restoreSession]);
+
+  useEffect(() => {
+    if (status !== "restoring") SplashScreen.hide();
+  }, [status]);
+
   return (
     <>
       <StatusBar style="light" />
@@ -14,11 +43,18 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: Colors.background },
         }}
       >
+        {/* Always available: sends the user to login or the dashboard. */}
         <Stack.Screen name="index" />
-        <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="add-expense" options={{ animation: "slide_from_right" }} />
-        <Stack.Screen name="budgets" />
+
+        <Stack.Protected guard={status === "signedOut"}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+
+        <Stack.Protected guard={status === "signedIn"}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="add-expense" options={{ animation: "slide_from_right" }} />
+          <Stack.Screen name="budgets" />
+        </Stack.Protected>
       </Stack>
     </>
   );
