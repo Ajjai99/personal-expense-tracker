@@ -3,44 +3,35 @@ import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Colors, FontSize, Radius, Spacing } from "@/theme";
-import type { Account, Category, Transaction } from "@/types/finance";
-import { formatTime } from "@/utils/date";
-import { formatMoney } from "@/utils/format";
+import type { Transaction } from "@/types/finance";
 
-interface TransactionRowProps {
+import { describeTransaction, type AmountTone, type TransactionLookups } from "../describe-transaction";
+
+interface TransactionRowProps extends TransactionLookups {
   transaction: Transaction;
-  category?: Category;
-  account?: Account;
-  toAccount?: Account;
   onLongPress?: (transaction: Transaction) => void;
 }
 
-function TransactionRow({
-  transaction,
-  category,
-  account,
-  toAccount,
-  onLongPress,
-}: TransactionRowProps) {
-  const isTransfer = transaction.type === "transfer";
-  const isIncome = transaction.type === "income";
+const AMOUNT_COLORS: Record<AmountTone, string> = {
+  income: Colors.success,
+  expense: Colors.text,
+  neutral: Colors.textSecondary,
+};
 
-  const color = isTransfer ? Colors.primaryLight : (category?.color ?? Colors.lavender);
-  const icon = isTransfer ? "swap-horizontal" : (category?.icon ?? "pricetag-outline");
-  const context = isTransfer
-    ? `${account?.name ?? "?"} → ${toAccount?.name ?? "?"}`
-    : (category?.name ?? "Uncategorised");
-  const time = formatTime(new Date(transaction.date));
-
-  const amountText = isTransfer
-    ? formatMoney(transaction.amount)
-    : `${isIncome ? "+" : "-"}${formatMoney(transaction.amount)}`;
+/**
+ * One transaction in the Activity list: category icon, merchant, details and amount.
+ * Memoised because long lists re-render often while searching.
+ */
+function TransactionRow({ transaction, onLongPress, ...lookups }: TransactionRowProps) {
+  const { icon, color, subtitle, amountText, tone } = describeTransaction(transaction, lookups);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${transaction.merchant}, ${context}, ${time}, ${amountText}`}
-      accessibilityHint="Long press for options"
+      accessibilityLabel={`${transaction.merchant}, ${subtitle}, ${amountText}${
+        transaction.isRecurring ? ", recurring" : ""
+      }`}
+      accessibilityHint={onLongPress ? "Long press for options" : undefined}
       onLongPress={onLongPress ? () => onLongPress(transaction) : undefined}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -48,7 +39,7 @@ function TransactionRow({
         <Ionicons name={icon} size={22} color={color} />
       </View>
 
-      <View style={styles.info}>
+      <View style={styles.details}>
         <View style={styles.titleRow}>
           <Text style={styles.merchant} numberOfLines={1}>
             {transaction.merchant}
@@ -60,19 +51,11 @@ function TransactionRow({
           )}
         </View>
         <Text style={styles.subtitle} numberOfLines={1}>
-          {context} · {time}
+          {subtitle}
         </Text>
       </View>
 
-      <Text
-        style={[
-          styles.amount,
-          isIncome && styles.amountIncome,
-          isTransfer && styles.amountTransfer,
-        ]}
-      >
-        {amountText}
-      </Text>
+      <Text style={[styles.amount, { color: AMOUNT_COLORS[tone] }]}>{amountText}</Text>
     </Pressable>
   );
 }
@@ -100,7 +83,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  info: {
+  details: {
     flex: 1,
     minWidth: 0,
   },
@@ -134,14 +117,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   amount: {
-    color: Colors.text,
     fontSize: FontSize.base,
     fontWeight: "700",
-  },
-  amountIncome: {
-    color: Colors.success,
-  },
-  amountTransfer: {
-    color: Colors.textSecondary,
   },
 });

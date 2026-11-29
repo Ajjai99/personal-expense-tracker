@@ -1,37 +1,25 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  SectionList,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, SectionList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import Chip from "@/components/ui/chip";
-import IconInput from "@/components/ui/icon-input";
+import EmptyState from "@/components/ui/empty-state";
 import { useFinanceStore } from "@/store/finance-store";
 import {
   filterTransactions,
   groupByDay,
   type TransactionFilter,
 } from "@/store/transaction-list";
-import { Colors, FontSize, Spacing } from "@/theme";
+import { Colors, Spacing } from "@/theme";
 import type { Transaction } from "@/types/finance";
-import { formatSignedMoney } from "@/utils/format";
 
+import ActivityToolbar from "./activity-toolbar";
+import DaySectionHeader from "./day-section-header";
 import TransactionRow from "./transaction-row";
 
-const filters: { label: string; value: TransactionFilter }[] = [
-  { label: "All", value: "all" },
-  { label: "Expenses", value: "expense" },
-  { label: "Income", value: "income" },
-  { label: "Recurring", value: "recurring" },
-];
-
+/**
+ * Activity tab: every transaction, newest first, grouped by day.
+ * Users can search, filter by type, and long-press a row to delete it.
+ */
 export default function ActivityScreen() {
   const transactions = useFinanceStore((state) => state.transactions);
   const categories = useFinanceStore((state) => state.categories);
@@ -40,16 +28,19 @@ export default function ActivityScreen() {
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<TransactionFilter>("all");
+  // Reference time for "Today" / "Yesterday" labels, fixed while the tab is mounted.
   const [now] = useState(() => new Date());
 
-  const categoryById = new Map(categories.map((c) => [c.id, c]));
-  const accountById = new Map(accounts.map((a) => [a.id, a]));
-  const sections = groupByDay(
-    filterTransactions(transactions, categories, { query, filter }),
-    now,
-  );
+  // Lookup tables so each row can find its category/accounts in O(1).
+  const categoryById = new Map(categories.map((category) => [category.id, category]));
+  const accountById = new Map(accounts.map((account) => [account.id, account]));
 
-  const confirmDelete = (transaction: Transaction) => {
+  const visible = filterTransactions(transactions, categories, { query, filter });
+  const sections = groupByDay(visible, now);
+  const isFiltering = query.trim() !== "" || filter !== "all";
+
+  /** Asks before deleting, since there is no undo yet. */
+  function confirmDelete(transaction: Transaction) {
     Alert.alert(transaction.merchant, "Delete this transaction?", [
       { text: "Cancel", style: "cancel" },
       {
@@ -58,50 +49,20 @@ export default function ActivityScreen() {
         onPress: () => deleteTransaction(transaction.id),
       },
     ]);
-  };
-
-  const clearButton = query ? (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Clear search"
-      hitSlop={8}
-      onPress={() => setQuery("")}
-    >
-      <Ionicons name="close-circle" size={19} color={Colors.icon} />
-    </Pressable>
-  ) : null;
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <View style={styles.header}>
-        <Text style={styles.title}>Activity</Text>
-
-        <IconInput
-          icon="search-outline"
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search merchants, notes, amounts"
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          clearButtonMode="never"
-          accessory={clearButton}
+        <Text style={styles.title} accessibilityRole="header">
+          Activity
+        </Text>
+        <ActivityToolbar
+          query={query}
+          onQueryChange={setQuery}
+          filter={filter}
+          onFilterChange={setFilter}
         />
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filters}
-        >
-          {filters.map((item) => (
-            <Chip
-              key={item.value}
-              label={item.label}
-              selected={filter === item.value}
-              onPress={() => setFilter(item.value)}
-            />
-          ))}
-        </ScrollView>
       </View>
 
       <SectionList
@@ -112,14 +73,7 @@ export default function ActivityScreen() {
         keyboardDismissMode="on-drag"
         contentContainerStyle={styles.listContent}
         renderSectionHeader={({ section }) => (
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
-            {section.total !== 0 && (
-              <Text style={[styles.sectionTotal, section.total > 0 && styles.positive]}>
-                {formatSignedMoney(section.total)}
-              </Text>
-            )}
-          </View>
+          <DaySectionHeader title={section.title} total={section.total} />
         )}
         renderItem={({ item }) => (
           <TransactionRow
@@ -132,23 +86,26 @@ export default function ActivityScreen() {
         )}
         ItemSeparatorComponent={RowSeparator}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Ionicons name="receipt-outline" size={36} color={Colors.textMuted} />
-            <Text style={styles.emptyTitle}>
-              {query || filter !== "all" ? "No matching transactions" : "No transactions yet"}
-            </Text>
-            <Text style={styles.emptyText}>
-              {query || filter !== "all"
-                ? "Try a different search or filter."
-                : "Tap + to add your first expense."}
-            </Text>
-          </View>
+          isFiltering ? (
+            <EmptyState
+              icon="search-outline"
+              title="No matching transactions"
+              message="Try a different search or filter."
+            />
+          ) : (
+            <EmptyState
+              icon="receipt-outline"
+              title="No transactions yet"
+              message="Tap + to add your first expense."
+            />
+          )
         }
       />
     </SafeAreaView>
   );
 }
 
+/** Vertical gap between rows (cheaper than margins on every row). */
 function RowSeparator() {
   return <View style={styles.separator} />;
 }
@@ -168,52 +125,12 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: "800",
   },
-  filters: {
-    gap: Spacing.sm,
-    paddingBottom: Spacing.xs,
-  },
   listContent: {
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.xl,
     flexGrow: 1,
   },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.sm,
-  },
-  sectionTitle: {
-    color: Colors.text,
-    fontSize: FontSize.base,
-    fontWeight: "700",
-  },
-  sectionTotal: {
-    color: Colors.text,
-    fontSize: FontSize.base,
-    fontWeight: "700",
-  },
-  positive: {
-    color: Colors.success,
-  },
   separator: {
     height: Spacing.sm,
-  },
-  empty: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 60,
-    gap: Spacing.sm,
-  },
-  emptyTitle: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: "700",
-  },
-  emptyText: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.md,
   },
 });
