@@ -1,5 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import {
+  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -7,26 +8,33 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { ControlHeight, FontSize, Gradients, Radius, Colors } from "@/theme";
+import { Colors, ControlHeight, FontSize, Gradients, Radius } from "@/theme";
 
 interface GradientButtonProps {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** Shows a spinner instead of the label and blocks presses (e.g. while a request runs). */
+  loading?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
+/** Primary call-to-action button with the brand purple gradient. */
 export default function GradientButton({
   label,
   onPress,
   disabled = false,
+  loading = false,
   style,
 }: GradientButtonProps) {
+  const isInactive = disabled || loading;
+
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isInactive, busy: loading }}
+      disabled={isInactive}
       onPress={onPress}
       style={({ pressed }) => [
         styles.wrapper,
@@ -41,7 +49,11 @@ export default function GradientButton({
         end={{ x: 1, y: 0 }}
         style={styles.gradient}
       >
-        <Text style={styles.label}>{label}</Text>
+        {loading ? (
+          <ActivityIndicator color={Colors.text} />
+        ) : (
+          <Text style={styles.label}>{label}</Text>
+        )}
       </LinearGradient>
     </Pressable>
   );
