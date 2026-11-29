@@ -3,9 +3,11 @@ import { Alert, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ScreenHeader, { useGoBack } from "@/components/layout/screen-header";
+import FormError from "@/components/ui/form-error";
 import GradientButton from "@/components/ui/gradient-button";
 import OptionSheet from "@/components/ui/option-sheet";
 import SegmentedControl, { type SegmentOption } from "@/components/ui/segmented-control";
+import { toApiError } from "@/services/api-error";
 import { useFinanceStore } from "@/store/finance-store";
 import { Colors, FontSize, Spacing } from "@/theme";
 import type { TransactionType } from "@/types/finance";
@@ -58,6 +60,8 @@ export default function AddTransactionScreen() {
 
   const [form, dispatch] = useReducer(transactionFormReducer, accounts, createInitialFormState);
   const [openSheet, setOpenSheet] = useState<OpenSheet>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   // Midnight today, fixed while the screen is open; anchors the date picker.
   const [today] = useState(() => startOfDay(new Date()));
 
@@ -69,10 +73,20 @@ export default function AddTransactionScreen() {
   const accountOptions = accounts.map((a) => ({ value: a.id, label: formatAccountLabel(a) }));
   const closeSheet = () => setOpenSheet(null);
 
-  function handleSubmit() {
-    if (!canSubmit) return;
-    addTransaction(buildNewTransaction(form, { categories, accounts, today, now: new Date() }));
-    goBack();
+  /** Saves to the server; closes the screen on success, shows the error otherwise. */
+  async function handleSubmit() {
+    if (!canSubmit || isSaving) return;
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      await addTransaction(
+        buildNewTransaction(form, { categories, accounts, today, now: new Date() }),
+      );
+      goBack();
+    } catch (error) {
+      setSaveError(toApiError(error).message);
+      setIsSaving(false);
+    }
   }
 
   function handleQuickAction(_action: string, label: string) {
@@ -151,7 +165,13 @@ export default function AddTransactionScreen() {
           onKey={(key) => dispatch({ type: "pressKey", key })}
           onClear={() => dispatch({ type: "clearAmount" })}
         />
-        <GradientButton label={TITLES[form.type]} onPress={handleSubmit} disabled={!canSubmit} />
+        <FormError message={saveError} />
+        <GradientButton
+          label={TITLES[form.type]}
+          onPress={() => void handleSubmit()}
+          disabled={!canSubmit}
+          loading={isSaving}
+        />
       </View>
 
       {/* Pickers (only one is visible at a time) */}

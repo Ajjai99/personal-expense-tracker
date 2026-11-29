@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
-import { defaultAccounts, defaultBudgets, defaultCategories } from "@/data/defaults";
-import { generateMockTransactions } from "@/data/mock-transactions";
+import * as financeApi from "@/services/finance-api";
+import { toApiError } from "@/services/api-error";
 import type {
   Account,
   Budget,
@@ -10,6 +10,9 @@ import type {
   Transaction,
 } from "@/types/finance";
 
+/** "idle" until the first load starts; "ready" once data has arrived at least once. */
+export type LoadStatus = "idle" | "loading" | "ready" | "error";
+
 interface FinanceState {
   /** Sorted newest first. */
   transactions: Transaction[];
@@ -17,46 +20,88 @@ interface FinanceState {
   accounts: Account[];
   budgets: Budget[];
 
-  addTransaction: (input: NewTransaction) => Transaction;
-  updateTransaction: (id: string, changes: Partial<NewTransaction>) => void;
-  deleteTransaction: (id: string) => void;
+  status: LoadStatus;
+  /** True while reloading data that is already on screen (pull-to-refresh). */
+  isRefreshing: boolean;
+  /** User-facing message for the last failed load. */
+  error: string | null;
+
+  /** Fetches everything for the signed-in user. Safe to call again to refresh. */
+  load: () => Promise<void>;
+  /** Saves to the server first, then shows it. Throws `ApiError` on failure. */
+  addTransaction: (input: NewTransaction) => Promise<Transaction>;
+  /** Removes immediately, restores it if the server refuses. Throws `ApiError`. */
+  deleteTransaction: (id: string) => Promise<void>;
+  /** Forgets all data (on logout), so the next user never sees it. */
+  reset: () => void;
 }
 
-function createId() {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
+const EMPTY_DATA = {
+  transactions: [] as Transaction[],
+  categories: [] as Category[],
+  accounts: [] as Account[],
+  budgets: [] as Budget[],
+  status: "idle" as LoadStatus,
+  isRefreshing: false,
+  error: null as string | null,
+};
 
-function sortNewestFirst(transactions: Transaction[]) {
+function sortNewestFirst(transactions: Transaction[]): Transaction[] {
   return [...transactions].sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/**
- * In-memory app data. Seeded with demo transactions for now; will be
- * backed by the API (and persisted locally) in later phases.
- */
-export const useFinanceStore = create<FinanceState>()((set) => ({
-  transactions: generateMockTransactions(new Date()),
-  categories: defaultCategories,
-  accounts: defaultAccounts,
-  budgets: defaultBudgets,
+/** The signed-in user's data, loaded from the backend. */
+export const useFinanceStore = create<FinanceState>()((set, get) => ({
+  ...EMPTY_DATA,
 
-  addTransaction: (input) => {
-    const transaction: Transaction = { ...input, id: createId() };
-    set((state) => ({
-      transactions: sortNewestFirst([transaction, ...state.transactions]),
-    }));
-    return transaction;
+  load: async () => {
+    const hasData = get().status === "ready";
+    // Keep showing existing data while refreshing; show a spinner on first load.
+    set(hasData ? { isRefreshing: true, error: null } : { status: "loading", error: null });
+
+    try {
+      const [categories, accounts, budgets, transactions] = await Promise.all([
+        financeApi.fetchCategories(),
+        financeApi.fetchAccounts(),
+        financeApi.fetchBudgets(),
+        financeApi.fetchAllTransactions(),
+      ]);
+      set({
+        categories,
+        accounts,
+        budgets,
+        transactions: sortNewestFirst(transactions),
+        status: "ready",
+        isRefreshing: false,
+      });
+    } catch (error) {
+      set({
+        // A failed refresh keeps the old data on screen.
+        status: hasData ? "ready" : "error",
+        isRefreshing: false,
+        error: toApiError(error).message,
+      });
+    }
   },
 
-  updateTransaction: (id, changes) =>
-    set((state) => ({
-      transactions: sortNewestFirst(
-        state.transactions.map((tx) => (tx.id === id ? { ...tx, ...changes } : tx)),
-      ),
-    })),
+  addTransaction: async (input) => {
+    const created = await financeApi.createTransaction(input);
+    set((state) => ({ transactions: sortNewestFirst([created, ...state.transactions]) }));
+    return created;
+  },
 
-  deleteTransaction: (id) =>
-    set((state) => ({
-      transactions: state.transactions.filter((tx) => tx.id !== id),
-    })),
+  deleteTransaction: async (id) => {
+    const previous = get().transactions;
+    // Optimistic: the row disappears instantly...
+    set({ transactions: previous.filter((tx) => tx.id !== id) });
+    try {
+      await financeApi.deleteTransaction(id);
+    } catch (error) {
+      // ...and comes back if the server says no.
+      set({ transactions: previous });
+      throw toApiError(error);
+    }
+  },
+
+  reset: () => set(EMPTY_DATA),
 }));

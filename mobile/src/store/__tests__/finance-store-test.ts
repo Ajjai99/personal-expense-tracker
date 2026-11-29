@@ -1,62 +1,105 @@
-import { generateMockTransactions } from "@/data/mock-transactions";
+import { ApiError } from "@/services/api-error";
+import * as financeApi from "@/services/finance-api";
 import { useFinanceStore } from "@/store/finance-store";
+import {
+  createdOnServer,
+  makeTransaction,
+  testAccounts,
+  testBudgets,
+  testCategories,
+} from "@/test-utils/fixtures";
 
-describe("generateMockTransactions", () => {
-  const now = new Date(2026, 10, 29, 14, 0);
-  const transactions = generateMockTransactions(now);
+jest.mock("@/services/finance-api");
 
-  it("is deterministic for the same date", () => {
-    expect(generateMockTransactions(now)).toEqual(transactions);
+const api = jest.mocked(financeApi);
+
+const older = makeTransaction({ id: "older", date: "2026-11-01T10:00:00Z" });
+const newer = makeTransaction({ id: "newer", date: "2026-11-02T10:00:00Z" });
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  useFinanceStore.getState().reset();
+  api.fetchCategories.mockResolvedValue(testCategories);
+  api.fetchAccounts.mockResolvedValue(testAccounts);
+  api.fetchBudgets.mockResolvedValue(testBudgets);
+  api.fetchAllTransactions.mockResolvedValue([older, newer]);
+});
+
+describe("load", () => {
+  it("fetches everything and sorts transactions newest first", async () => {
+    await useFinanceStore.getState().load();
+
+    expect(useFinanceStore.getState()).toMatchObject({
+      status: "ready",
+      categories: testCategories,
+      accounts: testAccounts,
+      budgets: testBudgets,
+      error: null,
+    });
+    expect(useFinanceStore.getState().transactions.map((t) => t.id)).toEqual(["newer", "older"]);
   });
 
-  it("never creates future transactions and is sorted newest first", () => {
-    const times = transactions.map((t) => new Date(t.date).getTime());
-    expect(Math.max(...times)).toBeLessThanOrEqual(now.getTime());
-    expect([...times].sort((a, b) => b - a)).toEqual(times);
+  it("reports a failed first load", async () => {
+    api.fetchAllTransactions.mockRejectedValue(new ApiError("Can't reach the server."));
+    await useFinanceStore.getState().load();
+
+    expect(useFinanceStore.getState()).toMatchObject({
+      status: "error",
+      error: "Can't reach the server.",
+    });
   });
 
-  it("stores whole-paise, positive amounts and valid transfer shapes", () => {
-    for (const t of transactions) {
-      expect(Number.isInteger(t.amount)).toBe(true);
-      expect(t.amount).toBeGreaterThan(0);
-      if (t.type === "transfer") {
-        expect(t.toAccountId).toBeDefined();
-        expect(t.categoryId).toBeUndefined();
-      } else {
-        expect(t.categoryId).toBeDefined();
-      }
-    }
-  });
+  it("keeps showing existing data when a refresh fails", async () => {
+    await useFinanceStore.getState().load();
+    api.fetchAllTransactions.mockRejectedValue(new ApiError("Can't reach the server."));
 
-  it("covers last year so year-over-year comparisons have data", () => {
-    expect(transactions.some((t) => new Date(t.date).getFullYear() === 2025)).toBe(true);
+    await useFinanceStore.getState().load();
+
+    const state = useFinanceStore.getState();
+    expect(state.status).toBe("ready");
+    expect(state.isRefreshing).toBe(false);
+    expect(state.transactions).toHaveLength(2);
+    expect(state.error).toBe("Can't reach the server.");
   });
 });
 
-describe("useFinanceStore", () => {
-  it("adds, updates and deletes transactions, keeping newest first", () => {
-    const { addTransaction, updateTransaction, deleteTransaction } =
-      useFinanceStore.getState();
-    const futureDate = new Date(Date.now() + 60_000).toISOString();
+describe("changes", () => {
+  beforeEach(async () => {
+    await useFinanceStore.getState().load();
+  });
 
-    const created = addTransaction({
-      type: "expense",
-      amount: 45000,
-      categoryId: "dining",
-      accountId: "everyday",
-      merchant: "Starbucks Coffee",
-      date: futureDate,
-      isRecurring: false,
-    });
+  it("adds what the server returns, in date order", async () => {
+    api.createTransaction.mockImplementation(async (input) => createdOnServer(input));
+    const { id: _id, ...input } = makeTransaction({ date: "2026-11-03T10:00:00Z" });
 
+    const created = await useFinanceStore.getState().addTransaction(input);
+
+    expect(created.id).toMatch(/^server-/);
     expect(useFinanceStore.getState().transactions[0]).toEqual(created);
+  });
 
-    updateTransaction(created.id, { amount: 50000 });
-    expect(useFinanceStore.getState().transactions[0].amount).toBe(50000);
+  it("removes a transaction immediately and restores it if the server refuses", async () => {
+    let rejectDelete: (error: Error) => void = () => {};
+    api.deleteTransaction.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        rejectDelete = reject;
+      }),
+    );
 
-    deleteTransaction(created.id);
-    expect(
-      useFinanceStore.getState().transactions.some((t) => t.id === created.id),
-    ).toBe(false);
+    const pending = useFinanceStore.getState().deleteTransaction("newer");
+    expect(useFinanceStore.getState().transactions.map((t) => t.id)).toEqual(["older"]);
+
+    rejectDelete(new ApiError("Transaction not found.", 404));
+    await expect(pending).rejects.toThrow("Transaction not found.");
+    expect(useFinanceStore.getState().transactions.map((t) => t.id)).toEqual(["newer", "older"]);
+  });
+
+  it("reset forgets everything (used on logout)", () => {
+    useFinanceStore.getState().reset();
+    expect(useFinanceStore.getState()).toMatchObject({
+      status: "idle",
+      transactions: [],
+      categories: [],
+    });
   });
 });

@@ -15,8 +15,8 @@ Cross-platform mobile app with custom authentication, financial management and
 | Gradients | Expo Linear Gradient | ✅ in use |
 | Charts | React Native SVG | ✅ in use |
 | Icons | Expo Vector Icons | ✅ in use |
-| API communication | Axios | ⏳ planned (API integration) |
-| Secure token storage | Expo SecureStore | ⏳ planned (API integration) |
+| API communication | Axios | ✅ in use |
+| Secure token storage | Expo SecureStore | ✅ in use |
 
 ## Backend
 
