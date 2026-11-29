@@ -1,18 +1,21 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Card from "@/components/ui/card";
+import ManageRow from "@/features/manage/components/manage-row";
 import { useAuthStore } from "@/store/auth-store";
 import { Colors, FontSize, Gradients, Radius, Spacing } from "@/theme";
 
 /**
- * Profile tab: who is signed in, and a way to log out.
- * Settings will be added here once the screen is designed.
+ * Profile tab: who is signed in, links to manage accounts and categories,
+ * and a way to log out.
  */
 export default function ProfileScreen() {
+  const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -53,6 +56,23 @@ export default function ProfileScreen() {
           </Text>
         </View>
       </Card>
+
+      <View style={styles.links}>
+        <ManageRow
+          icon="card-outline"
+          color={Colors.primaryLight}
+          title="Accounts"
+          subtitle="Bank accounts, cards and cash"
+          onPress={() => router.push("/accounts")}
+        />
+        <ManageRow
+          icon="pricetags-outline"
+          color={Colors.teal}
+          title="Categories"
+          subtitle="Expense and income categories"
+          onPress={() => router.push("/categories")}
+        />
+      </View>
 
       <Pressable
         accessibilityRole="button"
@@ -118,6 +138,9 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontSize: FontSize.md,
     marginTop: 2,
+  },
+  links: {
+    gap: Spacing.sm,
   },
   logoutButton: {
     flexDirection: "row",

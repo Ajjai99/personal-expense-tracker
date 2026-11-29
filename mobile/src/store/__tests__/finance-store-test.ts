@@ -103,3 +103,39 @@ describe("changes", () => {
     });
   });
 });
+
+describe("categories and accounts", () => {
+  beforeEach(async () => {
+    await useFinanceStore.getState().load();
+    jest.clearAllMocks();
+  });
+
+  it("adds and edits a category in place", async () => {
+    const pets = { id: "pets", name: "Pets", icon: "paw-outline" as const, color: "#FF8800", kind: "expense" as const };
+    api.createCategory.mockResolvedValue(pets);
+    api.updateCategory.mockResolvedValue({ ...pets, name: "Pet care" });
+
+    await useFinanceStore.getState().addCategory({ name: "Pets", icon: "paw-outline", color: "#FF8800", kind: "expense" });
+    await useFinanceStore.getState().editCategory("pets", { name: "Pet care" });
+
+    const names = useFinanceStore.getState().categories.map((c) => c.name);
+    expect(names).toContain("Pet care");
+    expect(names).not.toContain("Pets");
+  });
+
+  it("reloads everything after deleting, so moved transactions are up to date", async () => {
+    api.deleteAccount.mockResolvedValue();
+    await useFinanceStore.getState().removeAccount("savings", "everyday");
+
+    expect(api.deleteAccount).toHaveBeenCalledWith("savings", "everyday");
+    expect(api.fetchAllTransactions).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes server errors (e.g. duplicate names) to the caller", async () => {
+    api.createAccount.mockRejectedValue(new ApiError('You already have an account named "Cash".', 409));
+    await expect(useFinanceStore.getState().addAccount({ name: "Cash" })).rejects.toThrow(
+      'You already have an account named "Cash".',
+    );
+    expect(useFinanceStore.getState().accounts).toEqual(testAccounts);
+  });
+});

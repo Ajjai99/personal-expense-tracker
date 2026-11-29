@@ -2,9 +2,10 @@
 
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, ClassVar, Literal, Self
 
 from pydantic import AfterValidator, AwareDatetime, Field, model_validator
+from pydantic.alias_generators import to_camel
 
 from app.schemas.common import MAX_AMOUNT_PAISE, ApiModel, Trimmed
 
@@ -38,6 +39,30 @@ class CategoryRead(CategoryCreate):
     id: uuid.UUID
 
 
+class _PartialUpdate(ApiModel):
+    """Base for PATCH bodies: omitted fields stay unchanged, and fields listed in
+    `_required_if_sent` may be omitted but not set to null."""
+
+    _required_if_sent: ClassVar[tuple[str, ...]] = ()
+
+    @model_validator(mode="after")
+    def reject_null_for_required_fields(self) -> Self:
+        for field in self._required_if_sent:
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{to_camel(field)} cannot be empty.")
+        return self
+
+
+class CategoryUpdate(_PartialUpdate):
+    """Name, icon and colour can change; `kind` can't (existing transactions depend on it)."""
+
+    _required_if_sent: ClassVar[tuple[str, ...]] = ("name", "icon", "color")
+
+    name: Annotated[str, Trimmed(50)] | None = None
+    icon: Annotated[str, Trimmed(50)] | None = None
+    color: HexColor | None = None
+
+
 # --- Accounts ----------------------------------------------------------------
 
 
@@ -48,6 +73,15 @@ class AccountCreate(ApiModel):
 
 class AccountRead(AccountCreate):
     id: uuid.UUID
+
+
+class AccountUpdate(_PartialUpdate):
+    """Send `"mask": null` to remove the last 4 digits."""
+
+    _required_if_sent: ClassVar[tuple[str, ...]] = ("name",)
+
+    name: Annotated[str, Trimmed(50)] | None = None
+    mask: Annotated[str, Field(pattern=r"^\d{4}$")] | None = None
 
 
 # --- Transactions ------------------------------------------------------------
