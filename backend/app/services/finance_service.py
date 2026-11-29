@@ -1,4 +1,4 @@
-"""Categories, accounts, transactions and budgets.
+"""Transactions and budgets (categories and accounts live in catalog_service.py).
 
 Every function takes the signed-in `user_id` and filters by it. Ids that
 belong to another user are treated exactly like ids that don't exist, so
@@ -8,61 +8,21 @@ users can't discover each other's data.
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
+from app.core.errors import NotFoundError, ValidationFailedError
 from app.models import Account, Budget, Category, Transaction
 from app.schemas.finance import (
-    AccountCreate,
     BudgetCreate,
     BudgetUpdate,
-    CategoryCreate,
     TransactionCreate,
     TransactionPage,
     TransactionRead,
     TransactionType,
     TransactionUpdate,
 )
-
-# --- Categories ----------------------------------------------------------------
-
-
-async def list_categories(session: AsyncSession, user_id: uuid.UUID) -> list[Category]:
-    result = await session.scalars(
-        select(Category)
-        .where(Category.user_id == user_id)
-        .order_by(Category.position, Category.name)
-    )
-    return list(result)
-
-
-async def create_category(
-    session: AsyncSession, user_id: uuid.UUID, data: CategoryCreate
-) -> Category:
-    position = await _next_position(session, Category, user_id)
-    category = Category(user_id=user_id, position=position, **data.model_dump())
-    await _add_unique(session, category, f'You already have a {data.kind} category "{data.name}".')
-    return category
-
-
-# --- Accounts ------------------------------------------------------------------
-
-
-async def list_accounts(session: AsyncSession, user_id: uuid.UUID) -> list[Account]:
-    result = await session.scalars(
-        select(Account).where(Account.user_id == user_id).order_by(Account.position, Account.name)
-    )
-    return list(result)
-
-
-async def create_account(session: AsyncSession, user_id: uuid.UUID, data: AccountCreate) -> Account:
-    position = await _next_position(session, Account, user_id)
-    account = Account(user_id=user_id, position=position, **data.model_dump())
-    await _add_unique(session, account, f'You already have an account named "{data.name}".')
-    return account
-
+from app.services.common import add_unique, get_owned
 
 # --- Transactions --------------------------------------------------------------
 
@@ -165,12 +125,12 @@ async def list_budgets(session: AsyncSession, user_id: uuid.UUID) -> list[Budget
 
 
 async def create_budget(session: AsyncSession, user_id: uuid.UUID, data: BudgetCreate) -> Budget:
-    category = await _get_owned(session, Category, data.category_id, user_id)
+    category = await get_owned(session, Category, data.category_id, user_id)
     if category is None or category.kind != "expense":
         raise ValidationFailedError("Budgets can only be set on your expense categories.")
 
     budget = Budget(user_id=user_id, **data.model_dump())
-    await _add_unique(session, budget, f'"{category.name}" already has a budget.')
+    await add_unique(session, budget, f'"{category.name}" already has a budget.')
     return budget
 
 
@@ -192,25 +152,8 @@ async def delete_budget(session: AsyncSession, user_id: uuid.UUID, budget_id: uu
 # --- Helpers -------------------------------------------------------------------
 
 
-async def _get_owned[T: (Category, Account, Budget)](
-    session: AsyncSession, model: type[T], row_id: uuid.UUID | None, user_id: uuid.UUID
-) -> T | None:
-    """Loads a row only if it belongs to the user; otherwise returns None."""
-    if row_id is None:
-        return None
-    return await session.scalar(select(model).where(model.id == row_id, model.user_id == user_id))
-
-
-async def _next_position(
-    session: AsyncSession, model: type[Category] | type[Account], user_id: uuid.UUID
-) -> int:
-    """New categories/accounts go after the existing ones."""
-    highest = await session.scalar(select(func.max(model.position)).where(model.user_id == user_id))
-    return 0 if highest is None else highest + 1
-
-
 async def _get_budget(session: AsyncSession, user_id: uuid.UUID, budget_id: uuid.UUID) -> Budget:
-    budget = await _get_owned(session, Budget, budget_id, user_id)
+    budget = await get_owned(session, Budget, budget_id, user_id)
     if budget is None:
         raise NotFoundError("Budget not found.")
     return budget
@@ -220,31 +163,21 @@ async def _check_references(
     session: AsyncSession, user_id: uuid.UUID, data: TransactionCreate
 ) -> None:
     """Ensures the category and accounts exist, belong to the user and fit the type."""
-    if await _get_owned(session, Account, data.account_id, user_id) is None:
+    if await get_owned(session, Account, data.account_id, user_id) is None:
         raise ValidationFailedError("Account not found.")
 
     if data.type == "transfer":
-        if await _get_owned(session, Account, data.to_account_id, user_id) is None:
+        if await get_owned(session, Account, data.to_account_id, user_id) is None:
             raise ValidationFailedError("Destination account not found.")
         return
 
-    category = await _get_owned(session, Category, data.category_id, user_id)
+    category = await get_owned(session, Category, data.category_id, user_id)
     if category is None:
         raise ValidationFailedError("Category not found.")
     if category.kind != data.type:
         raise ValidationFailedError(
             f'"{category.name}" is an {category.kind} category and can\'t be used for {data.type}.'
         )
-
-
-async def _add_unique(session: AsyncSession, row: object, conflict_message: str) -> None:
-    """Inserts a row, turning a unique-constraint violation into a friendly 409."""
-    session.add(row)
-    try:
-        await session.commit()
-    except IntegrityError as error:
-        await session.rollback()
-        raise ConflictError(conflict_message) from error
 
 
 def _first_error_message(error: ValueError) -> str:

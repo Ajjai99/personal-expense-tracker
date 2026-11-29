@@ -1,4 +1,4 @@
-"""Registration, login, token refresh (with rotation) and logout."""
+"""Registration, login, token refresh (with rotation), logout, profile and password."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -9,15 +9,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import security
 from app.core.config import Settings
-from app.core.errors import AuthenticationError, ConflictError
+from app.core.errors import AuthenticationError, ConflictError, ValidationFailedError
 from app.models import RefreshToken, User
-from app.schemas.auth import AuthResponse, LoginRequest, RegisterRequest, TokenPair, UserRead
+from app.schemas.auth import (
+    AuthResponse,
+    ChangePasswordRequest,
+    LoginRequest,
+    ProfileUpdate,
+    RegisterRequest,
+    TokenPair,
+    UserRead,
+)
 from app.services.defaults import add_default_data
 
 # Deliberately vague: never reveal whether the email or the password was wrong.
 INVALID_CREDENTIALS = "Incorrect email or password."
 INVALID_SESSION = "Your session has expired. Please log in again."
 EMAIL_TAKEN = "An account with this email already exists."
+# Sent as 422, not 401: the app treats 401 as "session expired" and would log the user out.
+WRONG_CURRENT_PASSWORD = "Your current password is incorrect."  # noqa: S105  # message, not a secret
 
 
 async def register(
@@ -105,6 +115,58 @@ async def logout(session: AsyncSession, raw_token: str) -> None:
     if stored is not None:
         await _revoke_family(session, stored.family_id, datetime.now(UTC))
         await session.commit()
+
+
+# --- Profile -----------------------------------------------------------------
+
+
+async def update_profile(session: AsyncSession, user: User, data: ProfileUpdate) -> UserRead:
+    """Changes name and/or email. A new email needs the current password."""
+    if data.name is not None:
+        user.name = data.name
+
+    if data.email is not None and data.email != user.email:
+        if not data.current_password or not security.verify_password(
+            user.password_hash, data.current_password
+        ):
+            raise ValidationFailedError(
+                "Enter your current password to change your email."
+                if not data.current_password
+                else WRONG_CURRENT_PASSWORD
+            )
+        if await _find_user_by_email(session, data.email):
+            raise ConflictError(EMAIL_TAKEN)
+        user.email = data.email
+
+    try:
+        await session.commit()
+    except IntegrityError as error:  # same email registered by someone else just now
+        await session.rollback()
+        raise ConflictError(EMAIL_TAKEN) from error
+    return UserRead.model_validate(user)
+
+
+async def change_password(
+    session: AsyncSession, user: User, data: ChangePasswordRequest, settings: Settings
+) -> TokenPair:
+    """Sets a new password and signs out every other device.
+
+    All existing sessions are revoked, and a fresh session is returned for
+    the device that made the change, so it stays signed in.
+    """
+    if not security.verify_password(user.password_hash, data.current_password):
+        raise ValidationFailedError(WRONG_CURRENT_PASSWORD)
+
+    user.password_hash = security.hash_password(data.new_password)
+    now = datetime.now(UTC)
+    await session.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    tokens = await _issue_tokens(session, user.id, family_id=uuid.uuid4(), settings=settings)
+    await session.commit()
+    return tokens
 
 
 # --- Helpers -----------------------------------------------------------------

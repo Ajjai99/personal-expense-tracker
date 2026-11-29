@@ -66,7 +66,11 @@ with a timezone (always returned in UTC). Errors look like `{"detail": "message 
 | POST | `/api/v1/auth/refresh` | Rotate refresh token → new token pair |
 | POST | `/api/v1/auth/logout` | Revoke the session |
 | GET | `/api/v1/me` | Current user |
+| PATCH | `/api/v1/me` | Change name/email (a new email needs `currentPassword`) |
+| POST | `/api/v1/me/password` | Change password; signs out other devices, returns new tokens |
 | GET/POST | `/api/v1/categories`, `/api/v1/accounts` | List / create |
+| PATCH | `/api/v1/categories/{id}`, `/api/v1/accounts/{id}` | Edit (category kind is fixed; account `mask: null` clears digits) |
+| DELETE | `/api/v1/categories/{id}`, `/api/v1/accounts/{id}` | Delete; if transactions use it, pass `?moveTo=<id>` to re-assign them first |
 | GET/POST | `/api/v1/transactions` | List (`from`, `to`, `type`, `limit`, `offset`) / create |
 | GET/PATCH/DELETE | `/api/v1/transactions/{id}` | Read / partial update / delete |
 | GET/POST | `/api/v1/budgets` | List / create (expense categories only) |
@@ -90,7 +94,8 @@ app/
   db/session.py      Async engine + per-request session
   models/            SQLAlchemy tables
   schemas/           Pydantic request/response models (camelCase JSON)
-  services/          Business logic (no FastAPI imports)
+  services/          Business logic (no FastAPI imports): auth, catalog (categories/accounts),
+                     finance (transactions/budgets), common helpers
   api/routes/        Thin HTTP handlers
 migrations/          Alembic
 tests/               pytest against real Postgres

@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useReducer, useState } from "react";
 import { Alert, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -53,6 +54,7 @@ type OpenSheet = "account" | "toAccount" | "date" | null;
  * renders them and dispatches user actions.
  */
 export default function AddTransactionScreen() {
+  const router = useRouter();
   const goBack = useGoBack();
   const categories = useFinanceStore((state) => state.categories);
   const accounts = useFinanceStore((state) => state.accounts);
@@ -129,6 +131,10 @@ export default function AddTransactionScreen() {
             categories={categoriesForType(categories, form.type)}
             selectedId={form.categoryId}
             onSelect={(categoryId) => dispatch({ type: "selectCategory", categoryId })}
+            // Opens Manage Categories with the "New category" form for this type.
+            onCreate={() =>
+              router.push({ pathname: "/categories", params: { create: form.type } })
+            }
           />
         )}
 

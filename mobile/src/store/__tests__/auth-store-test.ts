@@ -129,3 +129,32 @@ describe("login and logout", () => {
     expect(storage.clearRefreshToken).toHaveBeenCalled();
   });
 });
+
+describe("profile and password", () => {
+  beforeEach(() => {
+    useAuthStore.setState({ status: "signedIn", user: testUser, accessToken: "access-1" });
+  });
+
+  it("updates the stored user with what the server returns", async () => {
+    auth.updateProfile.mockResolvedValue({ ...testUser, name: "Ajjai PR" });
+    await useAuthStore.getState().updateProfile({ name: "Ajjai PR" });
+    expect(useAuthStore.getState().user?.name).toBe("Ajjai PR");
+  });
+
+  it("keeps the new session after a password change", async () => {
+    auth.changePassword.mockResolvedValue(tokens(2));
+    await useAuthStore.getState().changePassword("old-password", "new-password-1");
+
+    expect(auth.changePassword).toHaveBeenCalledWith("old-password", "new-password-1");
+    expect(storage.saveRefreshToken).toHaveBeenCalledWith("refresh-2");
+    expect(useAuthStore.getState()).toMatchObject({ status: "signedIn", accessToken: "access-2" });
+  });
+
+  it("stays signed in when the current password is wrong", async () => {
+    auth.changePassword.mockRejectedValue(new ApiError("Your current password is incorrect.", 422));
+    await expect(
+      useAuthStore.getState().changePassword("wrong", "new-password-1"),
+    ).rejects.toThrow("Your current password is incorrect.");
+    expect(useAuthStore.getState()).toMatchObject({ status: "signedIn", accessToken: "access-1" });
+  });
+});

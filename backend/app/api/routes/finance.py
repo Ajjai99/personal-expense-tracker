@@ -1,4 +1,4 @@
-"""Endpoints for categories, accounts, transactions and budgets (all require login)."""
+"""Endpoints for transactions and budgets (all require login)."""
 
 import uuid
 from typing import Annotated
@@ -8,13 +8,9 @@ from pydantic import AwareDatetime
 
 from app.api.deps import CurrentUser, SessionDep
 from app.schemas.finance import (
-    AccountCreate,
-    AccountRead,
     BudgetCreate,
     BudgetRead,
     BudgetUpdate,
-    CategoryCreate,
-    CategoryRead,
     TransactionCreate,
     TransactionPage,
     TransactionRead,
@@ -24,38 +20,6 @@ from app.schemas.finance import (
 from app.services import finance_service as service
 
 router = APIRouter()
-
-# --- Categories ----------------------------------------------------------------
-
-
-@router.get("/categories", tags=["categories"])
-async def list_categories(user: CurrentUser, session: SessionDep) -> list[CategoryRead]:
-    rows = await service.list_categories(session, user.id)
-    return [CategoryRead.model_validate(row) for row in rows]
-
-
-@router.post("/categories", tags=["categories"], status_code=status.HTTP_201_CREATED)
-async def create_category(
-    body: CategoryCreate, user: CurrentUser, session: SessionDep
-) -> CategoryRead:
-    return CategoryRead.model_validate(await service.create_category(session, user.id, body))
-
-
-# --- Accounts ------------------------------------------------------------------
-
-
-@router.get("/accounts", tags=["accounts"])
-async def list_accounts(user: CurrentUser, session: SessionDep) -> list[AccountRead]:
-    rows = await service.list_accounts(session, user.id)
-    return [AccountRead.model_validate(row) for row in rows]
-
-
-@router.post("/accounts", tags=["accounts"], status_code=status.HTTP_201_CREATED)
-async def create_account(
-    body: AccountCreate, user: CurrentUser, session: SessionDep
-) -> AccountRead:
-    return AccountRead.model_validate(await service.create_account(session, user.id, body))
-
 
 # --- Transactions --------------------------------------------------------------
 

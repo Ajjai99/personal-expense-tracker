@@ -32,6 +32,10 @@ interface AuthState {
   login: (credentials: AuthCredentials) => Promise<void>;
   register: (credentials: AuthCredentials) => Promise<void>;
   logout: () => Promise<void>;
+  /** Saves name/email changes. Throws `ApiError` (e.g. wrong current password). */
+  updateProfile: (changes: authApi.ProfileChanges) => Promise<void>;
+  /** Sets a new password; other devices are signed out, this one gets new tokens. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   /** Used by the API client when the access token expires. Returns null on failure. */
   refreshAccessToken: () => Promise<string | null>;
   /** Clears everything locally; used when the server ends the session. */
@@ -83,6 +87,17 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       await authApi.logout(refreshToken).catch(() => undefined);
     }
     await get().endSession();
+  },
+
+  updateProfile: async (changes) => {
+    set({ user: await authApi.updateProfile(changes) });
+  },
+
+  changePassword: async (currentPassword, newPassword) => {
+    const tokens = await authApi.changePassword(currentPassword, newPassword);
+    // The old refresh token was revoked by the server; keep the new session.
+    await saveRefreshToken(tokens.refreshToken);
+    set({ accessToken: tokens.accessToken });
   },
 
   refreshAccessToken: () => {

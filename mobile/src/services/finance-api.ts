@@ -49,17 +49,61 @@ export function fromApiAccount(account: ApiAccount): Account {
   return nullsToUndefined(account) as Account;
 }
 
-// --- Reference data -----------------------------------------------------------
+// --- Categories ---------------------------------------------------------------
+
+export type CategoryInput = Omit<Category, "id">;
+/** Kind can't change after creation (existing transactions depend on it). */
+export type CategoryChanges = Partial<Omit<CategoryInput, "kind">>;
 
 export async function fetchCategories(): Promise<Category[]> {
   const { data } = await api.get<Category[]>("/categories");
   return data;
 }
 
+export async function createCategory(input: CategoryInput): Promise<Category> {
+  const { data } = await api.post<Category>("/categories", input);
+  return data;
+}
+
+export async function updateCategory(id: string, changes: CategoryChanges): Promise<Category> {
+  const { data } = await api.patch<Category>(`/categories/${id}`, changes);
+  return data;
+}
+
+/** `moveToId` is required when transactions still use the category. */
+export async function deleteCategory(id: string, moveToId?: string): Promise<void> {
+  await api.delete(`/categories/${id}`, { params: moveToId ? { moveTo: moveToId } : undefined });
+}
+
+// --- Accounts -----------------------------------------------------------------
+
+export interface AccountInput {
+  name: string;
+  /** Last 4 digits; `null` removes them on update. */
+  mask?: string | null;
+}
+
 export async function fetchAccounts(): Promise<Account[]> {
   const { data } = await api.get<ApiAccount[]>("/accounts");
   return data.map(fromApiAccount);
 }
+
+export async function createAccount(input: AccountInput): Promise<Account> {
+  const { data } = await api.post<ApiAccount>("/accounts", input);
+  return fromApiAccount(data);
+}
+
+export async function updateAccount(id: string, changes: AccountInput): Promise<Account> {
+  const { data } = await api.patch<ApiAccount>(`/accounts/${id}`, changes);
+  return fromApiAccount(data);
+}
+
+/** `moveToId` is required when transactions still use the account. */
+export async function deleteAccount(id: string, moveToId?: string): Promise<void> {
+  await api.delete(`/accounts/${id}`, { params: moveToId ? { moveTo: moveToId } : undefined });
+}
+
+// --- Budgets ------------------------------------------------------------------
 
 export async function fetchBudgets(): Promise<Budget[]> {
   const { data } = await api.get<Budget[]>("/budgets");

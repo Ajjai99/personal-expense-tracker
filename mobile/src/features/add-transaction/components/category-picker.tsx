@@ -8,10 +8,17 @@ interface CategoryPickerProps {
   categories: Category[];
   selectedId?: string;
   onSelect: (categoryId: string) => void;
+  /** Shows a "+ New" chip at the end for creating a category on the spot. */
+  onCreate?: () => void;
 }
 
 /** "Category" label followed by wrapping chips; exactly one can be selected. */
-export default function CategoryPicker({ categories, selectedId, onSelect }: CategoryPickerProps) {
+export default function CategoryPicker({
+  categories,
+  selectedId,
+  onSelect,
+  onCreate,
+}: CategoryPickerProps) {
   return (
     <View style={styles.container}>
       <Text style={styles.label} accessibilityRole="header">
@@ -27,6 +34,7 @@ export default function CategoryPicker({ categories, selectedId, onSelect }: Cat
             onPress={() => onSelect(category.id)}
           />
         ))}
+        {onCreate && <Chip label="New" icon="add" onPress={onCreate} />}
       </View>
     </View>
   );

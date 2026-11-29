@@ -34,6 +34,15 @@ interface FinanceState {
   deleteTransaction: (id: string) => Promise<void>;
   /** Forgets all data (on logout), so the next user never sees it. */
   reset: () => void;
+
+  // Categories and accounts. All throw `ApiError` (e.g. a duplicate name) for the UI to show.
+  addCategory: (input: financeApi.CategoryInput) => Promise<Category>;
+  editCategory: (id: string, changes: financeApi.CategoryChanges) => Promise<void>;
+  /** If transactions use it, `moveToId` says where they go; data is then reloaded. */
+  removeCategory: (id: string, moveToId?: string) => Promise<void>;
+  addAccount: (input: financeApi.AccountInput) => Promise<Account>;
+  editAccount: (id: string, changes: financeApi.AccountInput) => Promise<void>;
+  removeAccount: (id: string, moveToId?: string) => Promise<void>;
 }
 
 const EMPTY_DATA = {
@@ -104,4 +113,43 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
   },
 
   reset: () => set(EMPTY_DATA),
+
+  addCategory: async (input) => {
+    const created = await financeApi.createCategory(input);
+    set((state) => ({ categories: [...state.categories, created] }));
+    return created;
+  },
+
+  editCategory: async (id, changes) => {
+    const updated = await financeApi.updateCategory(id, changes);
+    set((state) => ({ categories: replaceById(state.categories, updated) }));
+  },
+
+  removeCategory: async (id, moveToId) => {
+    await financeApi.deleteCategory(id, moveToId);
+    // Moving re-labels transactions and may delete a budget on the server:
+    // reload everything rather than re-implementing those rules here.
+    await get().load();
+  },
+
+  addAccount: async (input) => {
+    const created = await financeApi.createAccount(input);
+    set((state) => ({ accounts: [...state.accounts, created] }));
+    return created;
+  },
+
+  editAccount: async (id, changes) => {
+    const updated = await financeApi.updateAccount(id, changes);
+    set((state) => ({ accounts: replaceById(state.accounts, updated) }));
+  },
+
+  removeAccount: async (id, moveToId) => {
+    await financeApi.deleteAccount(id, moveToId);
+    await get().load();
+  },
 }));
+
+/** Returns a copy of `items` with the item that has `updated.id` swapped for `updated`. */
+function replaceById<T extends { id: string }>(items: T[], updated: T): T[] {
+  return items.map((item) => (item.id === updated.id ? updated : item));
+}

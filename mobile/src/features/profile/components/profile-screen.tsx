@@ -1,18 +1,29 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { useState, type ReactNode } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Card from "@/components/ui/card";
+import ManageRow from "@/features/manage/components/manage-row";
 import { useAuthStore } from "@/store/auth-store";
 import { Colors, FontSize, Gradients, Radius, Spacing } from "@/theme";
 
 /**
- * Profile tab: who is signed in, and a way to log out.
- * Settings will be added here once the screen is designed.
+ * Profile tab: who is signed in, account settings (profile, password),
+ * money settings (accounts, categories) and log out.
  */
 export default function ProfileScreen() {
+  const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -36,42 +47,90 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <Text style={styles.title} accessibilityRole="header">
-        Profile
-      </Text>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Text style={styles.title} accessibilityRole="header">
+          Profile
+        </Text>
 
-      <Card style={styles.userCard}>
-        <LinearGradient colors={Gradients.accent} style={styles.avatar}>
-          <Text style={styles.avatarText}>{initial}</Text>
-        </LinearGradient>
-        <View style={styles.userText}>
-          <Text style={styles.name} numberOfLines={1}>
-            {user?.name}
-          </Text>
-          <Text style={styles.email} numberOfLines={1}>
-            {user?.email}
-          </Text>
-        </View>
-      </Card>
+        <Card style={styles.userCard}>
+          <LinearGradient colors={Gradients.accent} style={styles.avatar}>
+            <Text style={styles.avatarText}>{initial}</Text>
+          </LinearGradient>
+          <View style={styles.userText}>
+            <Text style={styles.name} numberOfLines={1}>
+              {user?.name}
+            </Text>
+            <Text style={styles.email} numberOfLines={1}>
+              {user?.email}
+            </Text>
+          </View>
+        </Card>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Log out"
-        accessibilityState={{ busy: isLoggingOut }}
-        disabled={isLoggingOut}
-        onPress={confirmLogout}
-        style={({ pressed }) => [styles.logoutButton, pressed && styles.pressed]}
-      >
-        {isLoggingOut ? (
-          <ActivityIndicator color={Colors.danger} />
-        ) : (
-          <>
-            <Ionicons name="log-out-outline" size={20} color={Colors.danger} />
-            <Text style={styles.logoutText}>Log out</Text>
-          </>
-        )}
-      </Pressable>
+        <Section title="Account">
+          <ManageRow
+            icon="person-outline"
+            color={Colors.blue}
+            title="Edit profile"
+            subtitle="Name and email"
+            onPress={() => router.push("/edit-profile")}
+          />
+          <ManageRow
+            icon="key-outline"
+            color={Colors.orange}
+            title="Change password"
+            subtitle="Signs out your other devices"
+            onPress={() => router.push("/change-password")}
+          />
+        </Section>
+
+        <Section title="Money">
+          <ManageRow
+            icon="card-outline"
+            color={Colors.primaryLight}
+            title="Accounts"
+            subtitle="Bank accounts, cards and cash"
+            onPress={() => router.push("/accounts")}
+          />
+          <ManageRow
+            icon="pricetags-outline"
+            color={Colors.teal}
+            title="Categories"
+            subtitle="Expense and income categories"
+            onPress={() => router.push("/categories")}
+          />
+        </Section>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Log out"
+          accessibilityState={{ busy: isLoggingOut }}
+          disabled={isLoggingOut}
+          onPress={confirmLogout}
+          style={({ pressed }) => [styles.logoutButton, pressed && styles.pressed]}
+        >
+          {isLoggingOut ? (
+            <ActivityIndicator color={Colors.danger} />
+          ) : (
+            <>
+              <Ionicons name="log-out-outline" size={20} color={Colors.danger} />
+              <Text style={styles.logoutText}>Log out</Text>
+            </>
+          )}
+        </Pressable>
+      </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** Small uppercase heading followed by a group of rows. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </View>
   );
 }
 
@@ -79,7 +138,10 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  content: {
     paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.xl,
     gap: Spacing.lg,
   },
   title: {
@@ -118,6 +180,16 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontSize: FontSize.md,
     marginTop: 2,
+  },
+  section: {
+    gap: Spacing.sm,
+  },
+  sectionTitle: {
+    color: Colors.textMuted,
+    fontSize: FontSize.xs,
+    fontWeight: "700",
+    letterSpacing: 1,
+    textTransform: "uppercase",
   },
   logoutButton: {
     flexDirection: "row",
