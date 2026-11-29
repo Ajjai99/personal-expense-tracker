@@ -1,10 +1,5 @@
-import PlaceholderScreen from "@/components/layout/placeholder-screen";
+import AddTransactionScreen from "@/features/add-transaction/components/add-transaction-screen";
 
 export default function AddExpenseRoute() {
-  return (
-    <PlaceholderScreen
-      title="Add Expense"
-      subtitle="Expense entry screen will be implemented here."
-    />
-  );
+  return <AddTransactionScreen />;
 }

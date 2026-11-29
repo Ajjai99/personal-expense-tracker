@@ -40,3 +40,34 @@ export function startOfYear(date: Date): Date {
 export function isSameDay(a: Date, b: Date): boolean {
   return startOfDay(a).getTime() === startOfDay(b).getTime();
 }
+
+const WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS_SHORT = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/** "10:24 AM" */
+export function formatTime(date: Date): string {
+  const hours = date.getHours();
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const suffix = hours < 12 ? "AM" : "PM";
+  return `${hours % 12 === 0 ? 12 : hours % 12}:${minutes} ${suffix}`;
+}
+
+/** "28 Nov 2026" */
+export function formatFullDate(date: Date): string {
+  return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+/**
+ * Relative day label for list headers and pickers:
+ * "Today", "Yesterday", "Sat, 22 Nov", or "Sat, 22 Nov 2025" for other years.
+ */
+export function formatRelativeDay(date: Date, now: Date): string {
+  if (isSameDay(date, now)) return "Today";
+  if (isSameDay(date, addDays(now, -1))) return "Yesterday";
+
+  const base = `${WEEKDAYS_SHORT[date.getDay()]}, ${date.getDate()} ${MONTHS_SHORT[date.getMonth()]}`;
+  return date.getFullYear() === now.getFullYear() ? base : `${base} ${date.getFullYear()}`;
+}

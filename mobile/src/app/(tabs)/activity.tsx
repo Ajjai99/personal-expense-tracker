@@ -1,5 +1,5 @@
-import PlaceholderScreen from "@/components/layout/placeholder-screen";
+import ActivityScreen from "@/features/activity/components/activity-screen";
 
 export default function ActivityRoute() {
-  return <PlaceholderScreen title="Activity" />;
+  return <ActivityScreen />;
 }
