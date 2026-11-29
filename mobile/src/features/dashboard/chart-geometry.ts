@@ -24,15 +24,18 @@ export const CHART_BOX = {
 } as const;
 
 /**
- * Maps values to x/y positions: evenly spaced left-to-right, scaled so the
- * smallest value touches `bottom` and the largest touches `top`.
- * A flat series is drawn across the middle rather than along the bottom.
+ * Maps values to x/y positions: evenly spaced left-to-right, scaled so that
+ * zero sits on `bottom` and the largest value touches `top`.
+ *
+ * Zero is always included in the scale, so heights are honest: ₹500 vs ₹550
+ * looks like a small difference, not a jump from bottom to top. When every
+ * value is zero (nothing spent yet) the line lies flat along the bottom.
  */
 export function toChartPoints(values: number[], box = CHART_BOX): ChartPoint[] {
   if (values.length === 0) return [];
 
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const min = Math.min(0, ...values);
+  const max = Math.max(0, ...values);
   const range = max - min;
   const usableWidth = box.width - box.insetX * 2;
   const usableHeight = box.bottom - box.top;
@@ -40,9 +43,7 @@ export function toChartPoints(values: number[], box = CHART_BOX): ChartPoint[] {
 
   return values.map((value, index) => ({
     x: box.insetX + (index / lastIndex) * usableWidth,
-    y: range === 0
-      ? box.top + usableHeight / 2
-      : box.bottom - ((value - min) / range) * usableHeight,
+    y: range === 0 ? box.bottom : box.bottom - ((value - min) / range) * usableHeight,
   }));
 }
 

@@ -15,10 +15,19 @@ interface SummaryCardProps {
   color: string;
   /** Progress bar fill, 0–100 (values outside are clamped). */
   progress: number;
+  /** Also colour the amount with `color` (used for Net, to show over/under spending). */
+  tintAmount?: boolean;
 }
 
 /** Small tile with an amount and a progress bar (Income / Expenses / Savings). */
-export default function SummaryCard({ title, amount, icon, color, progress }: SummaryCardProps) {
+export default function SummaryCard({
+  title,
+  amount,
+  icon,
+  color,
+  progress,
+  tintAmount = false,
+}: SummaryCardProps) {
   return (
     <Card
       style={styles.card}
@@ -35,7 +44,11 @@ export default function SummaryCard({ title, amount, icon, color, progress }: Su
       </View>
 
       {/* Shrinks long amounts (e.g. yearly totals) instead of truncating them. */}
-      <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>
+      <Text
+        style={[styles.amount, tintAmount && { color }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
         {formatMoney(amount)}
       </Text>
 

@@ -132,75 +132,86 @@ export function percentChange(current: number, previous: number): number | null 
 }
 
 // ---------------------------------------------------------------------------
-// Cash-flow chart
+// Spending chart
 // ---------------------------------------------------------------------------
 
 export interface SeriesPoint {
+  /** Shown in the chart tooltip, e.g. "Mon", "5–8 Nov", "Jan". */
   label: string;
   value: Paise;
 }
 
-function formatDayMonth(date: Date) {
-  return `${String(date.getDate()).padStart(2, "0")} ${MONTHS_SHORT[date.getMonth()]}`;
+/** Days per point in the Month view (1–4, 5–8, …), keeping the chart readable. */
+const MONTH_BUCKET_DAYS = 4;
+
+/** Describes how big each chart point is, for the caption above the chart. */
+export const SPENDING_BUCKET_CAPTION: Record<Period, string> = {
+  week: "Spent per day",
+  month: `Spent every ${MONTH_BUCKET_DAYS} days`,
+  year: "Spent per month",
+};
+
+interface Bucket {
+  start: Date;
+  /** Inclusive. */
+  end: Date;
+  label: string;
 }
 
-/** End-of-bucket timestamps (inclusive) and their labels, for the elapsed part of the period. */
-function getBuckets(period: Period, range: DateRange): { end: Date; label: string }[] {
-  const buckets: { end: Date; label: string }[] = [];
-  const lastDay = startOfDay(range.end);
+/** "29 Nov" for one day, "5–8 Nov" for a range within a month. */
+function formatDayRange(start: Date, end: Date): string {
+  const month = MONTHS_SHORT[start.getMonth()];
+  return start.getDate() === end.getDate()
+    ? `${start.getDate()} ${month}`
+    : `${start.getDate()}–${end.getDate()} ${month}`;
+}
+
+/**
+ * Splits the elapsed part of the period into consecutive time slices.
+ * The last slice is cut off at today, so future days never appear.
+ */
+function getBuckets(period: Period, range: DateRange): Bucket[] {
+  const buckets: Bucket[] = [];
+  const today = startOfDay(range.end);
 
   if (period === "week") {
-    for (let day = range.start; day <= lastDay; day = addDays(day, 1)) {
-      buckets.push({ end: endOfDay(day), label: WEEKDAYS_SHORT[day.getDay()] });
+    for (let day = range.start; day <= today; day = addDays(day, 1)) {
+      buckets.push({ start: day, end: endOfDay(day), label: WEEKDAYS_SHORT[day.getDay()] });
     }
   } else if (period === "month") {
-    // A point every 4 days (1, 5, 9, …) plus today.
-    for (let day = range.start; day < lastDay; day = addDays(day, 4)) {
-      buckets.push({ end: endOfDay(day), label: formatDayMonth(day) });
+    for (let day = range.start; day <= today; day = addDays(day, MONTH_BUCKET_DAYS)) {
+      const last = addDays(day, MONTH_BUCKET_DAYS - 1);
+      const lastDay = last < today ? last : today;
+      buckets.push({ start: day, end: endOfDay(lastDay), label: formatDayRange(day, lastDay) });
     }
-    buckets.push({ end: endOfDay(lastDay), label: formatDayMonth(lastDay) });
   } else {
-    for (let month = 0; month < lastDay.getMonth(); month += 1) {
-      const monthEnd = new Date(lastDay.getFullYear(), month + 1, 0);
-      buckets.push({ end: endOfDay(monthEnd), label: MONTHS_SHORT[month] });
+    for (let month = 0; month <= today.getMonth(); month += 1) {
+      const start = new Date(today.getFullYear(), month, 1);
+      const monthEnd = new Date(today.getFullYear(), month + 1, 0);
+      const end = month === today.getMonth() ? endOfDay(today) : endOfDay(monthEnd);
+      buckets.push({ start, end, label: MONTHS_SHORT[month] });
     }
-    buckets.push({ end: endOfDay(lastDay), label: MONTHS_SHORT[lastDay.getMonth()] });
   }
 
   return buckets;
 }
 
 /**
- * Running net cash flow (income - expenses) from the start of the period,
- * sampled at the end of each bucket. Always returns at least two points.
+ * Total spent (expenses only) in each time slice of the period, oldest first,
+ * so every expense shows up as a rise at the time it happened.
+ * Always returns at least two points, because a line needs two.
  */
-export function buildCashFlowSeries(
+export function buildSpendingSeries(
   transactions: Transaction[],
   period: Period,
   range: DateRange,
 ): SeriesPoint[] {
-  const inRange = transactions
-    .filter((tx) => tx.type !== "transfer" && isInRange(tx, range))
-    .map((tx) => ({
-      time: new Date(tx.date).getTime(),
-      delta: tx.type === "income" ? tx.amount : -tx.amount,
-    }))
-    .sort((a, b) => a.time - b.time);
+  const points = getBuckets(period, range).map((bucket) => ({
+    label: bucket.label,
+    value: summarize(transactions, bucket).expenses,
+  }));
 
-  const points: SeriesPoint[] = [];
-  let running = 0;
-  let index = 0;
-
-  for (const bucket of getBuckets(period, range)) {
-    const bucketEnd = bucket.end.getTime();
-    while (index < inRange.length && inRange[index].time <= bucketEnd) {
-      running += inRange[index].delta;
-      index += 1;
-    }
-    points.push({ label: bucket.label, value: running });
-  }
-
-  // A line needs two points: on the first day of a period, start from zero.
+  // On the first day of a period there is only one slice: start the line at zero.
   if (points.length < 2) {
     points.unshift({ label: "Start", value: 0 });
   }

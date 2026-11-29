@@ -1,5 +1,5 @@
 import {
-  buildCashFlowSeries,
+  buildSpendingSeries,
   buildCategoryBreakdown,
   getBudgetProgress,
   getPeriodRange,
@@ -160,42 +160,68 @@ describe("buildCategoryBreakdown", () => {
   });
 });
 
-describe("buildCashFlowSeries", () => {
-  it("samples the month every 4 days plus today with running totals", () => {
+describe("buildSpendingSeries", () => {
+  it("sums expenses per 4-day slice of the month, ignoring income and transfers", () => {
     const range = getPeriodRange("month", NOW);
     const transactions = [
       tx({ type: "income", amount: 1000, date: at(10, 1, 10) }),
       tx({ type: "expense", amount: 300, date: at(10, 6) }),
-      tx({ type: "expense", amount: 200, date: at(10, 29, 21) }),
+      tx({ type: "expense", amount: 100, date: at(10, 8, 23) }),
+      tx({ type: "transfer", amount: 999, date: at(10, 7) }),
+      tx({ type: "expense", amount: 200, date: at(10, 29, 21) }), // later today
+      tx({ type: "expense", amount: 5000, date: at(9, 30) }), // previous month
     ];
 
-    const series = buildCashFlowSeries(transactions, "month", range);
+    const series = buildSpendingSeries(transactions, "month", range);
 
-    expect(series.map((point) => point.label)).toEqual([
-      "01 Nov", "05 Nov", "09 Nov", "13 Nov", "17 Nov", "21 Nov", "25 Nov", "29 Nov",
-    ]);
-    expect(series.map((point) => point.value)).toEqual([
-      1000, 1000, 700, 700, 700, 700, 700, 500,
+    expect(series).toEqual([
+      { label: "1–4 Nov", value: 0 },
+      { label: "5–8 Nov", value: 400 },
+      { label: "9–12 Nov", value: 0 },
+      { label: "13–16 Nov", value: 0 },
+      { label: "17–20 Nov", value: 0 },
+      { label: "21–24 Nov", value: 0 },
+      { label: "25–28 Nov", value: 0 },
+      { label: "29 Nov", value: 200 }, // the last slice stops at today
     ]);
   });
 
-  it("has one point per elapsed weekday", () => {
-    const series = buildCashFlowSeries([], "week", getPeriodRange("week", NOW));
+  it("has one point per elapsed day of the week", () => {
+    const series = buildSpendingSeries(
+      [tx({ type: "expense", amount: 550, date: at(10, 28, 19) })],
+      "week",
+      getPeriodRange("week", NOW),
+    );
     expect(series.map((point) => point.label)).toEqual([
       "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun",
     ]);
+    expect(series.map((point) => point.value)).toEqual([0, 0, 0, 0, 0, 550, 0]);
+  });
+
+  it("has one point per month of the year so far", () => {
+    const series = buildSpendingSeries(
+      [
+        tx({ type: "expense", amount: 100, date: at(0, 15) }),
+        tx({ type: "expense", amount: 250, date: at(10, 3) }),
+      ],
+      "year",
+      getPeriodRange("year", NOW),
+    );
+    expect(series).toHaveLength(11);
+    expect(series[0]).toEqual({ label: "Jan", value: 100 });
+    expect(series[10]).toEqual({ label: "Nov", value: 250 });
   });
 
   it("returns at least two points on the first day of a period", () => {
     const firstOfMonth = new Date(2026, 10, 1, 9);
-    const series = buildCashFlowSeries(
-      [tx({ type: "income", amount: 500, date: new Date(2026, 10, 1, 8).toISOString() })],
+    const series = buildSpendingSeries(
+      [tx({ type: "expense", amount: 500, date: new Date(2026, 10, 1, 8).toISOString() })],
       "month",
       getPeriodRange("month", firstOfMonth),
     );
     expect(series).toEqual([
       { label: "Start", value: 0 },
-      { label: "01 Nov", value: 500 },
+      { label: "1 Nov", value: 500 },
     ]);
   });
 });

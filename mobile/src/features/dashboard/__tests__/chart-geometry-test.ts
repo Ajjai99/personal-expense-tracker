@@ -7,7 +7,7 @@ import {
 } from "@/features/dashboard/chart-geometry";
 
 describe("toChartPoints", () => {
-  it("spreads points across the width and scales min/max to bottom/top", () => {
+  it("spreads points across the width with zero at the bottom", () => {
     const points = toChartPoints([0, 50, 100]);
 
     expect(points.map((p) => p.x)).toEqual([8, 170, 332]);
@@ -16,15 +16,15 @@ describe("toChartPoints", () => {
     expect(points[2].y).toBe(CHART_BOX.top);
   });
 
-  it("draws a flat series across the middle, not along the bottom", () => {
-    const middle = (CHART_BOX.top + CHART_BOX.bottom) / 2;
-    expect(toChartPoints([500, 500, 500]).every((p) => p.y === middle)).toBe(true);
+  it("keeps zero in the scale so close values look close", () => {
+    const [low, high] = toChartPoints([500, 550]);
+    expect(high.y).toBe(CHART_BOX.top);
+    // ₹500 is ~91% of ₹550, so it sits near the top, not on the bottom.
+    expect(low.y).toBeLessThan(CHART_BOX.top + 15);
   });
 
-  it("handles negative values", () => {
-    const [low, high] = toChartPoints([-200, -100]);
-    expect(low.y).toBe(CHART_BOX.bottom);
-    expect(high.y).toBe(CHART_BOX.top);
+  it("draws an all-zero series flat along the bottom", () => {
+    expect(toChartPoints([0, 0, 0]).every((p) => p.y === CHART_BOX.bottom)).toBe(true);
   });
 
   it("returns no points for no data", () => {

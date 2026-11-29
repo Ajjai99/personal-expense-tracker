@@ -2,13 +2,14 @@ import { useState } from "react";
 
 import { useFinanceStore } from "@/store/finance-store";
 import {
-  buildCashFlowSeries,
+  buildSpendingSeries,
   buildCategoryBreakdown,
   getBudgetProgress,
   getPeriodRange,
   percentChange,
   summarize,
   type Period,
+  SPENDING_BUCKET_CAPTION,
 } from "@/store/selectors";
 import { Colors } from "@/theme";
 
@@ -31,7 +32,8 @@ export function useDashboardData(period: Period) {
     comparisonLabel: range.comparisonLabel,
     totals,
     netChange: percentChange(totals.net, previousTotals.net),
-    chart: buildCashFlowSeries(transactions, period, range),
+    chart: buildSpendingSeries(transactions, period, range),
+    chartCaption: SPENDING_BUCKET_CAPTION[period],
     breakdown: buildCategoryBreakdown(transactions, categories, range, {
       othersColor: Colors.lavender,
     }),

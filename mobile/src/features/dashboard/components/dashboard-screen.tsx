@@ -15,8 +15,8 @@ import { shareOf } from "@/utils/percent";
 
 import { useDashboardData } from "../use-dashboard-data";
 import BudgetStatusCard from "./budget-status-card";
-import CashFlowChart from "./cash-flow-chart";
 import DashboardHeader from "./dashboard-header";
+import SpendingChart from "./spending-chart";
 import SpendingDonut from "./spending-donut";
 import SummaryCard from "./summary-card";
 import TrendBadge from "./trend-badge";
@@ -85,7 +85,7 @@ export default function DashboardScreen() {
       >
         <DashboardHeader name={userName} onNotificationsPress={handleNotificationsPress} />
 
-        {/* Net cash flow: headline amount, trend vs previous period, chart */}
+        {/* Net cash flow headline + trend, then a chart of spending over the period */}
         <View style={styles.cashFlowSection}>
           <Text style={styles.eyebrow}>NET CASH FLOW · {data.title}</Text>
 
@@ -96,8 +96,9 @@ export default function DashboardScreen() {
             )}
           </View>
 
-          <CashFlowChart
+          <SpendingChart
             data={data.chart}
+            caption={data.chartCaption}
             selectedIndex={selectedPoint ?? data.chart.length - 1}
             onSelect={setSelectedPoint}
           />
@@ -112,8 +113,9 @@ export default function DashboardScreen() {
         />
 
         {/*
-          Income and Expenses bars show each one's share of all money moved;
-          the Savings bar shows how much of income was kept.
+          Income and Expenses bars show each one's share of all money moved.
+          Net = income − expenses: green when you kept money, red when you overspent;
+          its bar shows how much of income was kept.
         */}
         <View style={styles.summaryRow}>
           <SummaryCard
@@ -131,11 +133,12 @@ export default function DashboardScreen() {
             progress={shareOf(expenses, income + expenses)}
           />
           <SummaryCard
-            title="Savings"
+            title="Net"
             amount={net}
             icon="wallet-outline"
-            color={Colors.primaryLight}
+            color={net < 0 ? Colors.danger : Colors.success}
             progress={shareOf(net, income)}
+            tintAmount
           />
         </View>
 
@@ -164,7 +167,8 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 15,
     paddingTop: 9,
-    paddingBottom: Spacing.lg,
+    // Just enough to clear the tab bar's shadow; more leaves a visible gap.
+    paddingBottom: Spacing.xs,
   },
   cashFlowSection: {
     marginBottom: 7,

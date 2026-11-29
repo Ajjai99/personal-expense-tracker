@@ -23,7 +23,7 @@ DEFAULT_CATEGORIES: list[dict[str, str]] = [
     {"name": "Other", "icon": "add-circle-outline", "color": "#16D69A", "kind": "income"},
 ]
 
-DEFAULT_ACCOUNT_NAMES = ["Everyday", "Savings", "Cash"]
+DEFAULT_ACCOUNT_NAMES = ["Bank Account", "Credit Card", "Cash"]
 
 
 def add_default_data(session: AsyncSession, user_id: uuid.UUID) -> None:

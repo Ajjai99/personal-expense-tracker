@@ -51,7 +51,7 @@ async def test_register_creates_starter_categories_and_accounts(client: AsyncCli
 
     assert len(categories) == 10
     assert {"name": "Dining", "kind": "expense"}.items() <= categories[0].items()
-    assert [account["name"] for account in accounts] == ["Everyday", "Savings", "Cash"]
+    assert [account["name"] for account in accounts] == ["Bank Account", "Credit Card", "Cash"]
 
 
 async def test_register_rejects_duplicate_email_case_insensitively(client: AsyncClient):

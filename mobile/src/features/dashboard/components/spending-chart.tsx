@@ -24,21 +24,28 @@ import {
 /** Invisible radius around each dot that accepts taps (dots alone are too small). */
 const TOUCH_RADIUS = 16;
 
-interface CashFlowChartProps {
-  /** Running net cash flow per point, in paise. */
+interface SpendingChartProps {
+  /** Amount spent in each time slice, in paise, oldest first. */
   data: SeriesPoint[];
+  /** What one point covers, e.g. "Spent per day". */
+  caption: string;
   /** Index of the highlighted point; out-of-range values are clamped. */
   selectedIndex: number;
   onSelect: (index: number) => void;
 }
 
 /**
- * Smooth area chart of net cash flow with a tooltip for the selected point.
- * Tap any point to select it. Renders nothing until there are two points.
+ * Smooth area chart of spending over the period, with a tooltip for the
+ * selected point. Tap any point to select it. Needs at least two points.
  */
-export default function CashFlowChart({ data, selectedIndex, onSelect }: CashFlowChartProps) {
+export default function SpendingChart({
+  data,
+  caption,
+  selectedIndex,
+  onSelect,
+}: SpendingChartProps) {
   // Unique gradient id so two charts on one screen never share a definition.
-  const gradientId = `cash-gradient-${useId()}`;
+  const gradientId = `spending-gradient-${useId()}`;
 
   if (data.length < 2) return null;
 
@@ -53,8 +60,11 @@ export default function CashFlowChart({ data, selectedIndex, onSelect }: CashFlo
 
   return (
     <View style={styles.container}>
-      <View style={styles.tooltip}>
-        <Text style={styles.tooltipText}>{tooltip}</Text>
+      <View style={styles.headerRow}>
+        <Text style={styles.caption}>{caption}</Text>
+        <View style={styles.tooltip}>
+          <Text style={styles.tooltipText}>{tooltip}</Text>
+        </View>
       </View>
 
       <Svg
@@ -63,7 +73,7 @@ export default function CashFlowChart({ data, selectedIndex, onSelect }: CashFlo
         viewBox={`0 0 ${CHART_BOX.width} ${CHART_BOX.height}`}
         preserveAspectRatio="none"
         accessible
-        accessibilityLabel={`Net cash flow chart, ${data.length} points. Selected: ${tooltip}`}
+        accessibilityLabel={`Spending chart, ${caption.toLowerCase()}. Selected: ${tooltip} spent`}
       >
         <Defs>
           <SvgGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -134,15 +144,23 @@ const styles = StyleSheet.create({
     height: 160,
     marginTop: 4,
   },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 2,
+  },
+  caption: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.xs,
+  },
   tooltip: {
-    alignSelf: "flex-end",
     backgroundColor: Colors.surfaceElevated,
     borderWidth: 1,
     borderColor: Colors.borderStrong,
     borderRadius: 15,
     paddingHorizontal: 11,
     paddingVertical: 5,
-    marginBottom: 2,
   },
   tooltipText: {
     color: Colors.text,

@@ -40,8 +40,27 @@ describe("Dashboard", () => {
     expect(screen.getByText("Hi, Ajjai 👋")).toBeTruthy();
     expect(screen.getByLabelText("Income: ₹50,000")).toBeTruthy();
     expect(screen.getByLabelText("Expenses: ₹450")).toBeTruthy();
-    expect(screen.getByLabelText("Savings: ₹49,550")).toBeTruthy();
+    expect(screen.getByLabelText("Net: ₹49,550")).toBeTruthy();
     expect(screen.getByLabelText("Budget status: 1 of 1 budgets on track")).toBeTruthy();
+  });
+
+  it("shows a negative Net (not a second expense) when spending exceeds income", async () => {
+    signInWithData([makeTransaction({ id: "movie", merchant: "Movie", amount: 55000, date: thisMonth(2) })]);
+    await renderRouter("src/app", { initialUrl: "/dashboard" });
+
+    expect(screen.getByLabelText("Income: ₹0")).toBeTruthy();
+    expect(screen.getByLabelText("Expenses: ₹550")).toBeTruthy();
+    expect(screen.getByLabelText("Net: -₹550")).toBeTruthy();
+  });
+
+  it("charts spending, with a caption saying what each point covers", async () => {
+    await renderRouter("src/app", { initialUrl: "/dashboard" });
+
+    expect(screen.getByText("Spent every 4 days")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("tab", { name: "Week" }));
+    expect(screen.getByText("Spent per day")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("tab", { name: "Year" }));
+    expect(screen.getByText("Spent per month")).toBeTruthy();
   });
 
   it("explains that notifications are not available yet", async () => {
