@@ -36,6 +36,9 @@ export const Colors = {
   teal: "#24C9A0",
   purple: "#A855F7",
   lavender: "#C4B5FD",
+  indigo: "#818CF8",
+  rose: "#FB7185",
+  yellow: "#FACC15",
 
   progressTrack: "#424354",
 } as const;

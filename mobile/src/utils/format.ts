@@ -1,7 +1,22 @@
-const inrFormatter = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+import type { Paise } from "@/types/finance";
 
-/** Formats a rupee amount with Indian digit grouping, e.g. 129340 -> "₹1,29,340". */
-export function formatAmount(value: number): string {
-  const sign = value < 0 ? "-" : "";
-  return `${sign}₹${inrFormatter.format(Math.abs(value))}`;
+import { paiseToRupees } from "./money";
+
+const inrFormatter = new Intl.NumberFormat("en-IN", {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
+/**
+ * Formats paise as rupees with Indian digit grouping.
+ * 12934000 -> "₹1,29,340", -45050 -> "-₹450.5"
+ */
+export function formatMoney(amount: Paise): string {
+  const sign = amount < 0 ? "-" : "";
+  return `${sign}₹${inrFormatter.format(paiseToRupees(Math.abs(amount)))}`;
+}
+
+/** Like `formatMoney`, but always prefixes "+" for positive values (e.g. "+₹50,000"). */
+export function formatSignedMoney(amount: Paise): string {
+  return amount > 0 ? `+${formatMoney(amount)}` : formatMoney(amount);
 }

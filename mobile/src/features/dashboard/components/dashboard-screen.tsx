@@ -9,10 +9,12 @@ import Card from "@/components/ui/card";
 import SegmentedControl, {
   type SegmentOption,
 } from "@/components/ui/segmented-control";
+import type { Period } from "@/store/selectors";
 import { Colors, FontSize, Gradients, Radius, Spacing } from "@/theme";
-import { formatAmount } from "@/utils/format";
+import type { Paise } from "@/types/finance";
+import { formatMoney } from "@/utils/format";
 
-import { dashboardData, type Period } from "../mock-data";
+import { useDashboardData } from "../use-dashboard-data";
 import CashFlowChart from "./cash-flow-chart";
 import SpendingDonut from "./spending-donut";
 
@@ -24,9 +26,13 @@ const periodOptions: SegmentOption<Period>[] = [
 
 const clampPercent = (value: number) => Math.max(0, Math.min(value, 100));
 
+/** Share of `part` in `whole` as a whole percentage (0 when `whole` is 0). */
+const shareOf = (part: number, whole: number) =>
+  whole > 0 ? Math.round((part / whole) * 100) : 0;
+
 interface SummaryCardProps {
   title: string;
-  amount: number;
+  amount: Paise;
   icon: ComponentProps<typeof Ionicons>["name"];
   color: string;
   progress: number;
@@ -45,7 +51,7 @@ function SummaryCard({ title, amount, icon, color, progress }: SummaryCardProps)
       </View>
 
       <Text style={styles.summaryAmount} numberOfLines={1} adjustsFontSizeToFit>
-        {formatAmount(amount)}
+        {formatMoney(amount)}
       </Text>
 
       <View style={styles.progressTrack}>
@@ -63,22 +69,20 @@ function SummaryCard({ title, amount, icon, color, progress }: SummaryCardProps)
 export default function DashboardScreen() {
   const router = useRouter();
   const [selectedPeriod, setSelectedPeriod] = useState<Period>("month");
-  const [selectedPoint, setSelectedPoint] = useState(
-    dashboardData.month.chart.length - 1,
-  );
+  // null = follow the latest point (also after new transactions arrive).
+  const [selectedPoint, setSelectedPoint] = useState<number | null>(null);
 
-  const current = dashboardData[selectedPeriod];
-  const savings = current.income - current.expenses;
-
-  // Placeholder until income targets exist in the data model.
-  const incomeProgress = 85;
-  const expenseProgress = Math.round((current.expenses / current.income) * 100);
-  const savingsProgress = Math.round((savings / current.income) * 100);
+  const data = useDashboardData(selectedPeriod);
+  const { income, expenses, net } = data.totals;
+  const activePoint = selectedPoint ?? data.chart.length - 1;
 
   const handlePeriodChange = (period: Period) => {
     setSelectedPeriod(period);
-    setSelectedPoint(dashboardData[period].chart.length - 1);
+    setSelectedPoint(null);
   };
+
+  const isUp = data.netChange !== null && data.netChange >= 0;
+  const trendColor = isUp ? Colors.success : Colors.danger;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
@@ -115,20 +119,34 @@ export default function DashboardScreen() {
         {/* Net Cash Flow */}
         <View style={styles.cashFlowSection}>
           <Text style={styles.sectionEyebrow}>
-            NET CASH FLOW · {current.title}
+            NET CASH FLOW · {data.title}
           </Text>
 
           <View style={styles.cashFlowAmountRow}>
-            <Text style={styles.cashFlowAmount}>{formatAmount(savings)}</Text>
-            <View style={styles.growthBadge}>
-              <Ionicons name="trending-up" size={12} color={Colors.success} />
-              <Text style={styles.growthText}>{current.change}</Text>
-            </View>
+            <Text style={styles.cashFlowAmount}>{formatMoney(net)}</Text>
+            {data.netChange !== null && (
+              <View
+                style={[
+                  styles.growthBadge,
+                  { backgroundColor: `${trendColor}22`, borderColor: `${trendColor}40` },
+                ]}
+              >
+                <Ionicons
+                  name={isUp ? "trending-up" : "trending-down"}
+                  size={12}
+                  color={trendColor}
+                />
+                <Text style={[styles.growthText, { color: trendColor }]}>
+                  {isUp ? "+" : ""}
+                  {data.netChange}% vs {data.comparisonLabel}
+                </Text>
+              </View>
+            )}
           </View>
 
           <CashFlowChart
-            data={current.chart}
-            selectedIndex={selectedPoint}
+            data={data.chart}
+            selectedIndex={activePoint}
             onSelect={setSelectedPoint}
           />
         </View>
@@ -143,36 +161,40 @@ export default function DashboardScreen() {
 
         {/* Income, Expenses and Savings */}
         <View style={styles.summaryRow}>
+          {/* Bars show each amount's share of total money in + out. */}
           <SummaryCard
             title="Income"
-            amount={current.income}
+            amount={income}
             icon="arrow-down-circle-outline"
             color={Colors.success}
-            progress={incomeProgress}
+            progress={shareOf(income, income + expenses)}
           />
           <SummaryCard
             title="Expenses"
-            amount={current.expenses}
+            amount={expenses}
             icon="arrow-up-circle-outline"
             color={Colors.danger}
-            progress={expenseProgress}
+            progress={shareOf(expenses, income + expenses)}
           />
           <SummaryCard
             title="Savings"
-            amount={savings}
+            amount={net}
             icon="wallet-outline"
             color={Colors.primaryLight}
-            progress={savingsProgress}
+            progress={shareOf(net, income)}
           />
         </View>
 
         {/* Expenses Breakdown */}
         <Text style={styles.sectionTitle}>Expenses Breakdown</Text>
         <Card style={styles.donutCard}>
-          <SpendingDonut total={current.expenses} categories={current.categories} />
+          <SpendingDonut
+            total={data.breakdown.total}
+            categories={data.breakdown.slices}
+          />
         </Card>
 
-        {/* Monthly Goals */}
+        {/* Budget status (current month) */}
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push("/budgets")}
@@ -188,8 +210,10 @@ export default function DashboardScreen() {
             </LinearGradient>
 
             <View style={styles.flex}>
-              <Text style={styles.goalTitle}>Monthly Goals</Text>
-              <Text style={styles.goalSubtitle}>3 of 5 goals on track</Text>
+              <Text style={styles.goalTitle}>Budget Status</Text>
+              <Text style={styles.goalSubtitle}>
+                {data.budgets.onTrack} of {data.budgets.total} budgets on track
+              </Text>
             </View>
 
             <Ionicons name="chevron-forward" size={21} color={Colors.textSecondary} />
@@ -294,15 +318,12 @@ const styles = StyleSheet.create({
   growthBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(22,214,154,0.13)",
-    borderColor: "rgba(22,214,154,0.25)",
     borderWidth: 1,
     borderRadius: 15,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 5,
   },
   growthText: {
-    color: Colors.success,
     fontSize: FontSize.xxs,
     fontWeight: "700",
     marginLeft: 3,
