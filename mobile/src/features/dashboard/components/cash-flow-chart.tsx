@@ -8,16 +8,13 @@ import Svg, {
   LinearGradient as SvgGradient,
 } from "react-native-svg";
 
+import type { SeriesPoint } from "@/store/selectors";
 import { Colors, FontSize } from "@/theme";
-import { formatAmount } from "@/utils/format";
-
-export interface ChartPoint {
-  label: string;
-  value: number;
-}
+import { formatMoney } from "@/utils/format";
 
 interface CashFlowChartProps {
-  data: ChartPoint[];
+  /** Values in paise. */
+  data: SeriesPoint[];
   selectedIndex: number;
   onSelect: (index: number) => void;
 }
@@ -80,7 +77,7 @@ export default function CashFlowChart({
     <View style={styles.container}>
       <View style={styles.tooltip}>
         <Text style={styles.tooltipText}>
-          {activeData.label} · {formatAmount(activeData.value)}
+          {activeData.label} · {formatMoney(activeData.value)}
         </Text>
       </View>
 

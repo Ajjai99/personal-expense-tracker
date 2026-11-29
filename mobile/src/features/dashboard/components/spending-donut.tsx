@@ -2,17 +2,14 @@ import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
 import { Colors, FontSize } from "@/theme";
-import { formatAmount } from "@/utils/format";
+import { formatMoney } from "@/utils/format";
 
-export interface SpendingCategory {
-  name: string;
-  percentage: number;
-  color: string;
-}
+import type { CategorySlice } from "@/store/selectors";
+import type { Paise } from "@/types/finance";
 
 interface SpendingDonutProps {
-  total: number;
-  categories: SpendingCategory[];
+  total: Paise;
+  categories: CategorySlice[];
 }
 
 const RADIUS = 43;
@@ -20,8 +17,8 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const SEGMENT_GAP = 2.5;
 
 /** Pairs each category with the cumulative percentage at which its arc starts. */
-function toSegments(categories: SpendingCategory[]) {
-  return categories.reduce<(SpendingCategory & { start: number })[]>(
+function toSegments(categories: CategorySlice[]) {
+  return categories.reduce<(CategorySlice & { start: number })[]>(
     (segments, category) => {
       const previous = segments[segments.length - 1];
       const start = previous ? previous.start + previous.percentage : 0;
@@ -57,7 +54,7 @@ export default function SpendingDonut({
 
             return (
               <Circle
-                key={category.name}
+                key={category.id}
                 cx="58"
                 cy="58"
                 r={RADIUS}
@@ -76,13 +73,16 @@ export default function SpendingDonut({
 
         <View style={styles.centerText}>
           <Text style={styles.centerLabel}>Spent</Text>
-          <Text style={styles.centerAmount}>{formatAmount(total)}</Text>
+          <Text style={styles.centerAmount}>{formatMoney(total)}</Text>
         </View>
       </View>
 
       <View style={styles.legend}>
+        {categories.length === 0 && (
+          <Text style={styles.emptyText}>No spending in this period yet.</Text>
+        )}
         {categories.map((item) => (
-          <View key={item.name} style={styles.legendRow}>
+          <View key={item.id} style={styles.legendRow}>
             <View style={[styles.legendDot, { backgroundColor: item.color }]} />
 
             <Text style={styles.legendName}>{item.name}</Text>
@@ -130,6 +130,11 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 13,
     gap: 9,
+  },
+
+  emptyText: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.xs,
   },
 
   legendRow: {
