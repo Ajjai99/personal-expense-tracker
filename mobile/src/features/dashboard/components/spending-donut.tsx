@@ -12,8 +12,17 @@ interface SpendingDonutProps {
   categories: CategorySlice[];
 }
 
+/*
+ * The donut is drawn as one SVG circle per category. Each circle shows only
+ * its own arc by using a dash pattern (`strokeDasharray`) the length of its
+ * share, offset (`strokeDashoffset`) to where the previous category ended.
+ */
+const SIZE = 116;
+const CENTER = SIZE / 2;
+const STROKE_WIDTH = 13;
 const RADIUS = 43;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+/** Small gap between arcs so neighbouring colours don't blur together. */
 const SEGMENT_GAP = 2.5;
 
 /** Pairs each category with the cumulative percentage at which its arc starts. */
@@ -28,44 +37,47 @@ function toSegments(categories: CategorySlice[]) {
   );
 }
 
-export default function SpendingDonut({
-  total,
-  categories,
-}: SpendingDonutProps) {
+/** Donut chart of spending by category, with the total in the middle and a legend. */
+export default function SpendingDonut({ total, categories }: SpendingDonutProps) {
   const segments = toSegments(categories);
+  const summary = categories.map((c) => `${c.name} ${c.percentage}%`).join(", ");
 
   return (
     <View style={styles.container}>
-      <View style={styles.chartWrapper}>
-        <Svg width={116} height={116} viewBox="0 0 116 116">
+      <View
+        style={styles.chartWrapper}
+        accessible
+        accessibilityLabel={`Spent ${formatMoney(total)}. ${summary || "No spending yet."}`}
+      >
+        <Svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
+          {/* Grey track behind the coloured arcs */}
           <Circle
-            cx="58"
-            cy="58"
+            cx={CENTER}
+            cy={CENTER}
             r={RADIUS}
             stroke={Colors.surfaceElevated}
-            strokeWidth="13"
+            strokeWidth={STROKE_WIDTH}
             fill="none"
           />
 
           {segments.map((category) => {
-            const segmentLength =
-              (category.percentage / 100) * CIRCUMFERENCE - SEGMENT_GAP;
-            const offset = -(category.start / 100) * CIRCUMFERENCE;
+            const arcLength = (category.percentage / 100) * CIRCUMFERENCE - SEGMENT_GAP;
+            const startOffset = -(category.start / 100) * CIRCUMFERENCE;
 
             return (
               <Circle
                 key={category.id}
-                cx="58"
-                cy="58"
+                cx={CENTER}
+                cy={CENTER}
                 r={RADIUS}
                 fill="none"
                 stroke={category.color}
-                strokeWidth="13"
-                strokeDasharray={`${segmentLength} ${CIRCUMFERENCE}`}
-                strokeDashoffset={offset}
+                strokeWidth={STROKE_WIDTH}
+                strokeDasharray={`${Math.max(arcLength, 0)} ${CIRCUMFERENCE}`}
+                strokeDashoffset={startOffset}
                 strokeLinecap="butt"
-                rotation="-90"
-                origin="58, 58"
+                // Start at 12 o'clock instead of SVG's default 3 o'clock.
+                transform={`rotate(-90 ${CENTER} ${CENTER})`}
               />
             );
           })}
@@ -103,8 +115,8 @@ const styles = StyleSheet.create({
   },
 
   chartWrapper: {
-    width: 116,
-    height: 116,
+    width: SIZE,
+    height: SIZE,
     alignItems: "center",
     justifyContent: "center",
   },

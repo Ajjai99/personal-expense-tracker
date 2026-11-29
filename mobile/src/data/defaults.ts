@@ -2,6 +2,14 @@ import { Colors } from "@/theme";
 import type { Account, Budget, Category } from "@/types/finance";
 import { rupeesToPaise } from "@/utils/money";
 
+/**
+ * Stand-in for the signed-in user until authentication is connected.
+ * TODO(auth): replace usages with the user returned by the `/me` endpoint.
+ */
+export const demoUser = {
+  name: "Ajjai",
+};
+
 export const CategoryIds = {
   dining: "dining",
   groceries: "groceries",
