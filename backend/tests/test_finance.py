@@ -20,7 +20,7 @@ def expense(ids: dict[str, str], **overrides) -> dict:
         "type": "expense",
         "amount": 45000,
         "categoryId": ids["Dining"],
-        "accountId": ids["Everyday"],
+        "accountId": ids["Bank Account"],
         "merchant": "Starbucks Coffee",
         "date": "2026-11-29T10:24:00+05:30",
         **overrides,
@@ -43,7 +43,7 @@ async def test_create_and_read_a_transaction_in_camel_case(client: AsyncClient, 
         "type": "expense",
         "amount": 45000,
         "categoryId": ids["Dining"],
-        "accountId": ids["Everyday"],
+        "accountId": ids["Bank Account"],
         "toAccountId": None,
         "merchant": "Starbucks Coffee",
         "note": "Team coffee",
@@ -60,8 +60,8 @@ async def test_transfer_between_two_accounts(client: AsyncClient, auth: dict):
     transfer = {
         "type": "transfer",
         "amount": 3_000_000,
-        "accountId": ids["Everyday"],
-        "toAccountId": ids["Savings"],
+        "accountId": ids["Bank Account"],
+        "toAccountId": ids["Credit Card"],
         "merchant": "Transfer to Savings",
         "date": "2026-11-02T09:00:00Z",
     }
@@ -77,7 +77,7 @@ async def test_transaction_rules_are_enforced(client: AsyncClient, auth: dict):
         (expense(ids, amount=12.5), "amount"),  # paise must be whole numbers
         (expense(ids, categoryId=None), "A category is required for expense transactions."),
         (
-            expense(ids, toAccountId=ids["Savings"]),
+            expense(ids, toAccountId=ids["Credit Card"]),
             "Only transfers can have a destination account.",
         ),
         (expense(ids, date="2026-11-29T10:24:00"), "date"),  # timezone required
@@ -87,7 +87,7 @@ async def test_transaction_rules_are_enforced(client: AsyncClient, auth: dict):
                 **expense(ids),
                 "type": "transfer",
                 "categoryId": None,
-                "toAccountId": ids["Everyday"],
+                "toAccountId": ids["Bank Account"],
             },
             "Transfers need two different accounts.",
         ),
@@ -167,7 +167,7 @@ async def test_partial_update_is_revalidated(client: AsyncClient, auth: dict):
 
     # Turning it into a transfer without clearing the category is rejected...
     bad = await client.patch(
-        url, json={"type": "transfer", "toAccountId": ids["Savings"]}, headers=headers
+        url, json={"type": "transfer", "toAccountId": ids["Credit Card"]}, headers=headers
     )
     assert bad.status_code == 422
     assert bad.json()["detail"] == "Transfers cannot have a category."
@@ -175,7 +175,7 @@ async def test_partial_update_is_revalidated(client: AsyncClient, auth: dict):
     # ...but works when the request is consistent.
     good = await client.patch(
         url,
-        json={"type": "transfer", "toAccountId": ids["Savings"], "categoryId": None},
+        json={"type": "transfer", "toAccountId": ids["Credit Card"], "categoryId": None},
         headers=headers,
     )
     assert good.status_code == 200
@@ -206,7 +206,7 @@ async def test_create_category_and_account_with_duplicate_protection(
     duplicate = await client.post(f"{API}/categories", json=category, headers=headers)
     assert duplicate.status_code == 409
 
-    account = {"name": "Credit Card", "mask": "4021"}
+    account = {"name": "Travel Card", "mask": "4021"}
     created = await client.post(f"{API}/accounts", json=account, headers=headers)
     assert created.status_code == 201
     assert created.json()["mask"] == "4021"
@@ -279,7 +279,7 @@ async def test_users_cannot_see_or_touch_each_others_data(client: AsyncClient, a
     assert response.status_code == 422
     assert response.json()["detail"] == "Category not found."
 
-    with_alice_account = expense(bob_ids, accountId=alice_ids["Everyday"])
+    with_alice_account = expense(bob_ids, accountId=alice_ids["Bank Account"])
     response = await client.post(
         f"{API}/transactions", json=with_alice_account, headers=bearer(bob)
     )

@@ -61,7 +61,7 @@ class Account(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(50))
-    # Last 4 digits of the card/account, shown as "Everyday ··4021". Optional.
+    # Last 4 digits of the card/account, shown as "Credit Card ··4021". Optional.
     mask: Mapped[str | None] = mapped_column(String(4))
     # Display order (lowest first). Starter rows follow the design's order.
     position: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
