@@ -49,3 +49,24 @@ export async function getMe(): Promise<User> {
   const { data } = await api.get<User>("/me");
   return data;
 }
+
+export interface ProfileChanges {
+  name?: string;
+  email?: string;
+  /** Required by the server when `email` changes. */
+  currentPassword?: string;
+}
+
+export async function updateProfile(changes: ProfileChanges): Promise<User> {
+  const { data } = await api.patch<User>("/me", changes);
+  return data;
+}
+
+/** Returns a fresh token pair; every other session (device) is signed out. */
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<TokenPair> {
+  const { data } = await api.post<TokenPair>("/me/password", { currentPassword, newPassword });
+  return data;
+}
