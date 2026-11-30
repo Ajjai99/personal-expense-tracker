@@ -1,27 +1,30 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useReducer, useState } from "react";
-import { Alert, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ScreenHeader, { useGoBack } from "@/components/layout/screen-header";
+import DatePickerSheet from "@/components/ui/date-picker-sheet";
 import FormError from "@/components/ui/form-error";
 import GradientButton from "@/components/ui/gradient-button";
 import OptionSheet from "@/components/ui/option-sheet";
 import SegmentedControl, { type SegmentOption } from "@/components/ui/segmented-control";
 import { toApiError } from "@/services/api-error";
 import { useFinanceStore } from "@/store/finance-store";
+import { useToastStore } from "@/store/toast-store";
 import { Colors, FontSize, Spacing } from "@/theme";
-import type { TransactionType } from "@/types/finance";
+import type { Transaction, TransactionType } from "@/types/finance";
 import { startOfDay } from "@/utils/date";
 
 import {
-  buildDateOptions,
   buildNewTransaction,
   canSubmitTransaction,
   categoriesForType,
   createInitialFormState,
   formatAccountLabel,
   formatSelectedDate,
+  formStateFromTransaction,
   NOTE_MAX_LENGTH,
   transactionFormReducer,
 } from "../transaction-form";
@@ -37,35 +40,56 @@ const TYPE_OPTIONS: SegmentOption<TransactionType>[] = [
   { label: "Transfer", value: "transfer", icon: "swap-horizontal" },
 ];
 
-/** Screen title and submit button text per type. */
-const TITLES: Record<TransactionType, string> = {
+/** Screen title (and submit button text when adding) per type. */
+const ADD_TITLES: Record<TransactionType, string> = {
   expense: "Add Expense",
   income: "Add Income",
   transfer: "Add Transfer",
 };
+const EDIT_TITLES: Record<TransactionType, string> = {
+  expense: "Edit Expense",
+  income: "Edit Income",
+  transfer: "Edit Transfer",
+};
 
-/** Which bottom-sheet picker is open, if any. */
+/** Which picker is open, if any. */
 type OpenSheet = "account" | "toAccount" | "date" | null;
 
+interface TransactionFormScreenProps {
+  /** The transaction to edit; omit to add a new one. */
+  transaction?: Transaction;
+}
+
 /**
- * Add Expense / Income / Transfer screen (opened by the tab bar's + button).
+ * Add or edit an expense, income or transfer.
+ * - Add: opened by the tab bar's + button.
+ * - Edit: opened by tapping a row in Activity; has a delete button and
+ *   returns to Activity with a confirmation after saving or deleting.
  *
  * Form state and rules live in `transaction-form.ts`; this component only
  * renders them and dispatches user actions.
  */
-export default function AddTransactionScreen() {
+export default function TransactionFormScreen({ transaction }: TransactionFormScreenProps) {
   const router = useRouter();
   const goBack = useGoBack();
+  const showToast = useToastStore((state) => state.show);
   const categories = useFinanceStore((state) => state.categories);
   const accounts = useFinanceStore((state) => state.accounts);
   const addTransaction = useFinanceStore((state) => state.addTransaction);
+  const updateTransaction = useFinanceStore((state) => state.updateTransaction);
+  const deleteTransaction = useFinanceStore((state) => state.deleteTransaction);
 
-  const [form, dispatch] = useReducer(transactionFormReducer, accounts, createInitialFormState);
+  const isEditing = transaction !== undefined;
+  // Midnight today, fixed while the screen is open; the latest selectable date.
+  const [today] = useState(() => startOfDay(new Date()));
+  const [form, dispatch] = useReducer(transactionFormReducer, undefined, () =>
+    transaction
+      ? formStateFromTransaction(transaction, accounts, categories)
+      : createInitialFormState(accounts, today),
+  );
   const [openSheet, setOpenSheet] = useState<OpenSheet>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  // Midnight today, fixed while the screen is open; anchors the date picker.
-  const [today] = useState(() => startOfDay(new Date()));
 
   const isTransfer = form.type === "transfer";
   const account = accounts.find((a) => a.id === form.accountId);
@@ -81,14 +105,43 @@ export default function AddTransactionScreen() {
     setIsSaving(true);
     setSaveError(null);
     try {
-      await addTransaction(
-        buildNewTransaction(form, { categories, accounts, today, now: new Date() }),
-      );
+      const input = buildNewTransaction(form, {
+        categories,
+        accounts,
+        now: new Date(),
+        originalDate: transaction ? new Date(transaction.date) : undefined,
+      });
+      if (transaction) {
+        await updateTransaction(transaction.id, input);
+        showToast("Transaction updated");
+      } else {
+        await addTransaction(input);
+      }
       goBack();
     } catch (error) {
       setSaveError(toApiError(error).message);
       setIsSaving(false);
     }
+  }
+
+  /** Edit only: confirm, delete, and return to Activity. */
+  function confirmDelete() {
+    if (!transaction) return;
+    Alert.alert(transaction.merchant, "Delete this transaction? This can't be undone.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          deleteTransaction(transaction.id)
+            .then(() => {
+              showToast("Transaction deleted");
+              goBack();
+            })
+            .catch((error) => setSaveError(toApiError(error).message));
+        },
+      },
+    ]);
   }
 
   function handleQuickAction(_action: string, label: string) {
@@ -97,7 +150,22 @@ export default function AddTransactionScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
-      <ScreenHeader title={TITLES[form.type]} onBack={goBack} />
+      <ScreenHeader
+        title={(isEditing ? EDIT_TITLES : ADD_TITLES)[form.type]}
+        onBack={goBack}
+        right={
+          isEditing ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Delete transaction"
+              hitSlop={10}
+              onPress={confirmDelete}
+            >
+              <Ionicons name="trash-outline" size={22} color={Colors.danger} />
+            </Pressable>
+          ) : undefined
+        }
+      />
 
       {/* Scrollable form; the keypad below stays fixed */}
       <ScrollView
@@ -116,7 +184,8 @@ export default function AddTransactionScreen() {
 
         <AmountDisplay value={form.amount} />
 
-        <QuickActions onPress={handleQuickAction} />
+        {/* Scan/voice/upload only make sense when starting a new transaction. */}
+        {!isEditing && <QuickActions onPress={handleQuickAction} />}
 
         {/* Transfers pick a destination account instead of a category. */}
         {isTransfer ? (
@@ -148,7 +217,7 @@ export default function AddTransactionScreen() {
           <FormRow
             icon="calendar-outline"
             label="Date"
-            value={formatSelectedDate(today, form.daysAgo)}
+            value={formatSelectedDate(form.date, today)}
             onPress={() => setOpenSheet("date")}
           />
           <FormRow icon="document-text-outline" label="Note">
@@ -163,6 +232,17 @@ export default function AddTransactionScreen() {
               maxLength={NOTE_MAX_LENGTH}
             />
           </FormRow>
+          {/* A label for regular payments (rent, salary, subscriptions); it doesn't auto-repeat. */}
+          <FormRow icon="repeat-outline" label="Recurring">
+            <View style={styles.switchSpacer} />
+            <Switch
+              value={form.isRecurring}
+              onValueChange={() => dispatch({ type: "toggleRecurring" })}
+              accessibilityLabel="Recurring"
+              trackColor={{ true: Colors.primary, false: Colors.progressTrack }}
+              thumbColor={Colors.text}
+            />
+          </FormRow>
         </View>
       </ScrollView>
 
@@ -173,7 +253,7 @@ export default function AddTransactionScreen() {
         />
         <FormError message={saveError} />
         <GradientButton
-          label={TITLES[form.type]}
+          label={isEditing ? "Save changes" : ADD_TITLES[form.type]}
           onPress={() => void handleSubmit()}
           disabled={!canSubmit}
           loading={isSaving}
@@ -197,12 +277,11 @@ export default function AddTransactionScreen() {
         onSelect={(accountId) => dispatch({ type: "setToAccount", accountId })}
         onClose={closeSheet}
       />
-      <OptionSheet
+      <DatePickerSheet
         visible={openSheet === "date"}
-        title="Date"
-        options={buildDateOptions(today)}
-        selected={String(form.daysAgo)}
-        onSelect={(value) => dispatch({ type: "setDaysAgo", daysAgo: Number(value) })}
+        value={form.date}
+        maximumDate={today}
+        onChange={(date) => dispatch({ type: "setDate", date })}
         onClose={closeSheet}
       />
     </SafeAreaView>
@@ -224,6 +303,9 @@ const styles = StyleSheet.create({
   },
   rows: {
     gap: Spacing.sm,
+  },
+  switchSpacer: {
+    flex: 1,
   },
   noteInput: {
     flex: 1,

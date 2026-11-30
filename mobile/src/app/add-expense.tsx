@@ -1,5 +1,5 @@
-import AddTransactionScreen from "@/features/add-transaction/components/add-transaction-screen";
+import TransactionFormScreen from "@/features/add-transaction/components/transaction-form-screen";
 
 export default function AddExpenseRoute() {
-  return <AddTransactionScreen />;
+  return <TransactionFormScreen />;
 }

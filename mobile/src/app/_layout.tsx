@@ -61,6 +61,7 @@ export default function RootLayout() {
         <Stack.Protected guard={status === "signedIn" && !needsSetup}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="add-expense" options={{ animation: "slide_from_right" }} />
+          <Stack.Screen name="transaction/[id]" options={{ animation: "slide_from_right" }} />
           <Stack.Screen name="budgets" />
           <Stack.Screen name="accounts" />
           <Stack.Screen name="categories" />

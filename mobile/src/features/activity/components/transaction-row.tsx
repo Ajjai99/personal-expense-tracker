@@ -9,6 +9,9 @@ import { describeTransaction, type AmountTone, type TransactionLookups } from ".
 
 interface TransactionRowProps extends TransactionLookups {
   transaction: Transaction;
+  /** Tap: open the transaction for editing. */
+  onPress?: (transaction: Transaction) => void;
+  /** Long press: quick actions (delete). */
   onLongPress?: (transaction: Transaction) => void;
 }
 
@@ -22,7 +25,7 @@ const AMOUNT_COLORS: Record<AmountTone, string> = {
  * One transaction in the Activity list: category icon, merchant, details and amount.
  * Memoised because long lists re-render often while searching.
  */
-function TransactionRow({ transaction, onLongPress, ...lookups }: TransactionRowProps) {
+function TransactionRow({ transaction, onPress, onLongPress, ...lookups }: TransactionRowProps) {
   const { icon, color, subtitle, amountText, tone } = describeTransaction(transaction, lookups);
 
   return (
@@ -31,7 +34,8 @@ function TransactionRow({ transaction, onLongPress, ...lookups }: TransactionRow
       accessibilityLabel={`${transaction.merchant}, ${subtitle}, ${amountText}${
         transaction.isRecurring ? ", recurring" : ""
       }`}
-      accessibilityHint={onLongPress ? "Long press for options" : undefined}
+      accessibilityHint="Opens it for editing. Long press to delete."
+      onPress={onPress ? () => onPress(transaction) : undefined}
       onLongPress={onLongPress ? () => onLongPress(transaction) : undefined}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
