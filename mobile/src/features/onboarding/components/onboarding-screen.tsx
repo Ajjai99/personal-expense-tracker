@@ -1,5 +1,7 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
 import {
+  BackHandler,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -25,6 +27,7 @@ import { parseRupeesInput } from "@/utils/rupee-input";
 
 import {
   type BudgetSuggestion,
+  mergeSuggestions,
   paydayLabel,
   salaryDateThisMonth,
   suggestBudgets,
@@ -44,7 +47,8 @@ const PAYDAY_OPTIONS = Array.from({ length: 31 }, (_, i) => ({
 /**
  * Welcome setup, shown once after registering (see the guards in app/_layout.tsx).
  * Three skippable steps: income & payday → suggested budgets → this month's
- * salary. Nothing is saved until the end; then budgets and the salary are
+ * salary. "Back" (and Android's back button) returns to the previous step with
+ * everything entered so far kept. Nothing is saved until the end; then budgets and the salary are
  * created, and the profile is marked as set up, which moves the user to the
  * Dashboard automatically.
  */
@@ -66,6 +70,10 @@ export default function OnboardingScreen() {
   const [income, setIncome] = useState<Paise | null>(null);
   const [payday, setPayday] = useState(1);
   const [rows, setRows] = useState<BudgetSuggestion[]>([]);
+  // The income the budget rows were suggested for (undefined = not built yet).
+  const [suggestedFor, setSuggestedFor] = useState<Paise | null | undefined>(undefined);
+  // "Skip" on the budgets step: remembered as a flag so going back restores the rows.
+  const [budgetsSkipped, setBudgetsSkipped] = useState(false);
   const [addSalary, setAddSalary] = useState(true);
   const [paydaySheetOpen, setPaydaySheetOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +86,17 @@ export default function OnboardingScreen() {
   useEffect(() => {
     if (status === "idle") void load();
   }, [status, load]);
+
+  // Android's back button goes to the previous step (on step 1 it does the usual thing).
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (step === 0) return false;
+      setError(null);
+      setStep((current) => (current - 1) as Step);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [step]);
 
   if (status === "error") {
     return (
@@ -96,6 +115,22 @@ export default function OnboardingScreen() {
     setStep(next);
   }
 
+  /** Previous step; everything entered so far is kept. */
+  function goBack() {
+    if (step > 0) goTo((step - 1) as Step);
+  }
+
+  /**
+   * Builds the budget rows for an income. Re-entering the same income keeps the
+   * rows exactly as left; a different income refreshes the suggestions but keeps
+   * any row the user edited (see mergeSuggestions).
+   */
+  function prepareBudgetRows(forIncome: Paise | null) {
+    if (forIncome === suggestedFor) return;
+    setRows((current) => mergeSuggestions(current, suggestBudgets(categories, budgets, forIncome)));
+    setSuggestedFor(forIncome);
+  }
+
   // --- Step navigation --------------------------------------------------------
 
   function continueFromIncome() {
@@ -105,13 +140,13 @@ export default function OnboardingScreen() {
       return;
     }
     setIncome(parsed.paise);
-    setRows(suggestBudgets(categories, budgets, parsed.paise));
+    prepareBudgetRows(parsed.paise);
     goTo(1);
   }
 
   function skipIncome() {
     setIncome(null);
-    setRows(suggestBudgets(categories, budgets, null));
+    prepareBudgetRows(null);
     goTo(1);
   }
 
@@ -123,11 +158,12 @@ export default function OnboardingScreen() {
         return;
       }
     }
+    setBudgetsSkipped(false);
     goTo(2);
   }
 
   function skipBudgets() {
-    setRows((current) => current.map((row) => ({ ...row, selected: false })));
+    setBudgetsSkipped(true);
     goTo(2);
   }
 
@@ -140,7 +176,7 @@ export default function OnboardingScreen() {
     try {
       // Budgets: skip any that already exist (e.g. created by an earlier, failed attempt).
       const existing = new Set(useFinanceStore.getState().budgets.map((b) => b.categoryId));
-      for (const row of rows) {
+      for (const row of budgetsSkipped ? [] : rows) {
         if (!row.selected || existing.has(row.categoryId)) continue;
         const parsed = parseRupeesInput(row.limitText, "");
         if ("paise" in parsed) await addBudget(row.categoryId, parsed.paise);
@@ -197,6 +233,20 @@ export default function OnboardingScreen() {
     <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
       <View style={styles.header}>
         <View>
+          {step > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              accessibilityHint="Go to the previous step"
+              disabled={isSaving}
+              hitSlop={10}
+              onPress={goBack}
+              style={styles.back}
+            >
+              <Ionicons name="chevron-back" size={18} color={Colors.primaryLight} />
+              <Text style={styles.backText}>Back</Text>
+            </Pressable>
+          )}
           <Text style={styles.stepCount}>Step {step + 1} of 3</Text>
           <Text style={styles.title} accessibilityRole="header">
             {STEP_TITLES[step]}
@@ -243,7 +293,9 @@ export default function OnboardingScreen() {
               onToggle={(id) => {
                 setError(null);
                 setRows((current) =>
-                  current.map((row) => (row.categoryId === id ? { ...row, selected: !row.selected } : row)),
+                  current.map((row) =>
+                    row.categoryId === id ? { ...row, selected: !row.selected, edited: true } : row,
+                  ),
                 );
               }}
               onLimitChange={(id, text) => {
@@ -251,7 +303,9 @@ export default function OnboardingScreen() {
                 setRows((current) =>
                   current.map((row) =>
                     // Typing an amount ticks the row, since that's clearly the intent.
-                    row.categoryId === id ? { ...row, limitText: text, selected: text.trim() !== "" } : row,
+                    row.categoryId === id
+                      ? { ...row, limitText: text, selected: text.trim() !== "", edited: true }
+                      : row,
                   ),
                 );
               }}
@@ -308,6 +362,18 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
+  },
+  back: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    marginBottom: Spacing.xs,
+    marginLeft: -4,
+  },
+  backText: {
+    color: Colors.primaryLight,
+    fontSize: FontSize.base,
+    fontWeight: "600",
   },
   stepCount: {
     color: Colors.textSecondary,
