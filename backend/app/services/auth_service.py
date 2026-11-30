@@ -121,9 +121,20 @@ async def logout(session: AsyncSession, raw_token: str) -> None:
 
 
 async def update_profile(session: AsyncSession, user: User, data: ProfileUpdate) -> UserRead:
-    """Changes name and/or email. A new email needs the current password."""
+    """Changes profile fields. A new email needs the current password.
+
+    Income and payday may be cleared by sending null; omitted fields are untouched.
+    """
     if data.name is not None:
         user.name = data.name
+
+    sent = data.model_fields_set
+    if "monthly_income" in sent:
+        user.monthly_income = data.monthly_income
+    if "payday" in sent:
+        user.payday = data.payday
+    if data.onboarding_completed and user.onboarding_completed_at is None:
+        user.onboarding_completed_at = datetime.now(UTC)
 
     if data.email is not None and data.email != user.email:
         if not data.current_password or not security.verify_password(

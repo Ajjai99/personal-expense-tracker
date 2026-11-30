@@ -16,6 +16,7 @@ import { shareOf } from "@/utils/percent";
 import { useDashboardData } from "../use-dashboard-data";
 import BudgetStatusCard from "./budget-status-card";
 import DashboardHeader from "./dashboard-header";
+import GettingStartedCard from "./getting-started-card";
 import SpendingChart from "./spending-chart";
 import SpendingDonut from "./spending-donut";
 import SummaryCard from "./summary-card";
@@ -40,6 +41,7 @@ export default function DashboardScreen() {
   const error = useFinanceStore((state) => state.error);
   const isRefreshing = useFinanceStore((state) => state.isRefreshing);
   const load = useFinanceStore((state) => state.load);
+  const hasTransactions = useFinanceStore((state) => state.transactions.length > 0);
   const [period, setPeriod] = useState<Period>("month");
   // `null` means "follow the latest point", which also tracks newly added data.
   const [selectedPoint, setSelectedPoint] = useState<number | null>(null);
@@ -84,6 +86,9 @@ export default function DashboardScreen() {
         }
       >
         <DashboardHeader name={userName} onNotificationsPress={handleNotificationsPress} />
+
+        {/* New accounts: point to the first useful actions instead of a page of zeros. */}
+        {!hasTransactions && <GettingStartedCard hasBudgets={data.budgets.total > 0} />}
 
         {/* Net cash flow headline + trend, then a chart of spending over the period */}
         <View style={styles.cashFlowSection}>

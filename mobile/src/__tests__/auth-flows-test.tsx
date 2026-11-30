@@ -153,8 +153,12 @@ describe("Register", () => {
     expect(screen.getByText("Password must be at least 8 characters.")).toBeTruthy();
   });
 
-  it("creates the account and opens the dashboard", async () => {
-    auth.register.mockResolvedValue(SESSION);
+  it("creates the account and opens the welcome setup", async () => {
+    // A brand-new account hasn't done the setup yet.
+    auth.register.mockResolvedValue({
+      ...SESSION,
+      user: { ...testUser, onboardingCompleted: false },
+    });
     const router = await renderRouter("src/app", { initialUrl: "/register" });
     await fillRegistration();
 
@@ -163,7 +167,7 @@ describe("Register", () => {
       email: "ajjai@example.com",
       password: "correct-horse",
     });
-    expect(router.getPathname()).toBe("/dashboard");
+    expect(router.getPathname()).toBe("/onboarding");
   });
 
   it("shows the server's message when the email is taken", async () => {

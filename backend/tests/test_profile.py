@@ -126,3 +126,54 @@ async def test_profile_endpoints_require_login(client: AsyncClient):
             f"{API}/me/password", json={"currentPassword": "a", "newPassword": "bbbbbbbb"}
         )
     ).status_code == 401
+
+
+# --- Welcome setup (income, payday, onboarding flag) ---------------------------
+
+
+async def test_new_users_start_with_onboarding_pending(client: AsyncClient, auth: dict):
+    assert auth["user"]["onboardingCompleted"] is False
+    assert auth["user"]["monthlyIncome"] is None
+    assert auth["user"]["payday"] is None
+
+
+async def test_save_income_payday_and_finish_onboarding(client: AsyncClient, auth: dict):
+    response = await update_me(
+        client, auth, {"monthlyIncome": 5_000_000, "payday": 1, "onboardingCompleted": True}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["monthlyIncome"] == 5_000_000
+    assert body["payday"] == 1
+    assert body["onboardingCompleted"] is True
+
+    # It sticks: logging in again (e.g. a new phone) doesn't show the setup again.
+    again = await login(client, "ajjai@example.com", PASSWORD)
+    assert again.json()["user"]["onboardingCompleted"] is True
+
+
+async def test_skipping_marks_onboarding_done_without_income(client: AsyncClient, auth: dict):
+    body = (await update_me(client, auth, {"onboardingCompleted": True})).json()
+    assert body["onboardingCompleted"] is True
+    assert body["monthlyIncome"] is None
+
+
+async def test_income_can_be_cleared_and_untouched_fields_stay(client: AsyncClient, auth: dict):
+    await update_me(client, auth, {"monthlyIncome": 5_000_000, "payday": 25})
+
+    renamed = (await update_me(client, auth, {"name": "A"})).json()
+    assert (renamed["monthlyIncome"], renamed["payday"]) == (5_000_000, 25)
+
+    cleared = (await update_me(client, auth, {"monthlyIncome": None, "payday": None})).json()
+    assert (cleared["monthlyIncome"], cleared["payday"]) == (None, None)
+
+
+async def test_income_and_payday_are_validated(client: AsyncClient, auth: dict):
+    for body in (
+        {"monthlyIncome": 0},
+        {"monthlyIncome": -5},
+        {"payday": 0},
+        {"payday": 32},
+        {"onboardingCompleted": False},
+    ):
+        assert (await update_me(client, auth, body)).status_code == 422, body

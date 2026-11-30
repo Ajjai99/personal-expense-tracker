@@ -1,7 +1,7 @@
 import { isInRange, type DateRange } from "@/store/selectors";
 import type { Budget, Category, Paise, Transaction } from "@/types/finance";
 import { addMonths, endOfDay, startOfMonth } from "@/utils/date";
-import { rupeesToPaise } from "@/utils/money";
+import { paiseToInput, parseRupeesInput } from "@/utils/rupee-input";
 
 /*
  * Pure rules for the Budget Status screen. Budgets are monthly spending
@@ -11,8 +11,6 @@ import { rupeesToPaise } from "@/utils/money";
 
 /** From this share of the limit a budget is shown as a warning (amber). */
 export const WARNING_THRESHOLD = 0.8;
-/** Largest limit accepted from the form: ₹1 crore a month. */
-export const MAX_LIMIT_RUPEES = 10_000_000;
 
 const MONTHS_LONG = [
   "January", "February", "March", "April", "May", "June",
@@ -132,24 +130,10 @@ export function canGoToNextMonth(month: Date, now: Date): boolean {
   return startOfMonth(month).getTime() < startOfMonth(now).getTime();
 }
 
-/**
- * Parses what the user typed as a monthly limit ("20,000", "1500.50") into
- * paise, or returns an error message for the form.
- */
+/** Parses a typed monthly limit into paise, or returns an error for the form. */
 export function parseLimitInput(text: string): { paise: Paise } | { error: string } {
-  const cleaned = text.replace(/[₹,\s]/g, "");
-  if (!cleaned) return { error: "Please enter a monthly limit." };
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return { error: "Enter an amount like 20000 or 1500.50." };
-
-  const rupees = Number(cleaned);
-  if (rupees <= 0) return { error: "The limit must be more than ₹0." };
-  if (rupees > MAX_LIMIT_RUPEES) return { error: "That limit is too large." };
-  return { paise: rupeesToPaise(rupees) };
+  return parseRupeesInput(text, "Please enter a monthly limit.");
 }
 
 /** Shows a stored limit in the input without trailing ".00", e.g. 2000000 → "20000". */
-export function limitToInput(paise: Paise): string {
-  const rupees = paise / 100;
-  return Number.isInteger(rupees) ? String(rupees) : rupees.toFixed(2);
-}
-
+export const limitToInput = paiseToInput;

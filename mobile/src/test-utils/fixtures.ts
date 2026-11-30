@@ -12,6 +12,9 @@ export const testUser: User = {
   name: "Ajjai",
   email: "ajjai@example.com",
   createdAt: "2026-11-01T00:00:00Z",
+  monthlyIncome: null,
+  payday: null,
+  onboardingCompleted: true,
 };
 
 export const testCategories: Category[] = [

@@ -9,6 +9,12 @@ export interface User {
   name: string;
   email: string;
   createdAt: string;
+  /** Expected monthly take-home income in paise, if the user shared it. */
+  monthlyIncome: number | null;
+  /** Day of the month the salary usually arrives (31 = last day). */
+  payday: number | null;
+  /** False until the welcome setup is finished or skipped. */
+  onboardingCompleted: boolean;
 }
 
 export interface TokenPair {
@@ -55,6 +61,12 @@ export interface ProfileChanges {
   email?: string;
   /** Required by the server when `email` changes. */
   currentPassword?: string;
+  /** Paise; `null` clears it. */
+  monthlyIncome?: number | null;
+  /** 1–31; `null` clears it. */
+  payday?: number | null;
+  /** Marks the welcome setup as done (finished or skipped). */
+  onboardingCompleted?: true;
 }
 
 export async function updateProfile(changes: ProfileChanges): Promise<User> {

@@ -103,10 +103,10 @@ describe("helpers", () => {
     ["₹20,000", { paise: 2_000_000 }],
     ["1500.5", { paise: 150_050 }],
     ["", { error: "Please enter a monthly limit." }],
-    ["0", { error: "The limit must be more than ₹0." }],
+    ["0", { error: "The amount must be more than ₹0." }],
     ["12.345", { error: "Enter an amount like 20000 or 1500.50." }],
     ["abc", { error: "Enter an amount like 20000 or 1500.50." }],
-    ["99999999", { error: "That limit is too large." }],
+    ["99999999", { error: "That amount is too large." }],
   ])("parseLimitInput(%p)", (text, expected) => {
     expect(parseLimitInput(text)).toEqual(expected);
   });
