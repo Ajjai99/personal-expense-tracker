@@ -63,6 +63,12 @@ class ChangePasswordRequest(ApiModel):
         return self
 
 
+class DeleteAccountRequest(ApiModel):
+    """Deleting the account is permanent, so the current password is required."""
+
+    current_password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
+
+
 class RefreshRequest(ApiModel):
     refresh_token: str = Field(min_length=1, max_length=200)
 

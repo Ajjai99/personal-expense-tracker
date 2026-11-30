@@ -20,7 +20,8 @@ import { Colors, FontSize, Gradients, Radius, Spacing } from "@/theme";
 
 /**
  * Profile tab: who is signed in, account settings (profile, password),
- * money settings (accounts, categories) and log out.
+ * money settings (accounts, categories), log out, and a separate
+ * "Delete account" link.
  */
 export default function ProfileScreen() {
   const router = useRouter();
@@ -117,6 +118,17 @@ export default function ProfileScreen() {
             </>
           )}
         </Pressable>
+
+        {/* Kept apart from everything else and styled as a quiet link on purpose. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Delete account"
+          accessibilityHint="Opens a screen to permanently delete your account and data"
+          onPress={() => router.push("/delete-account")}
+          style={styles.deleteLink}
+        >
+          <Text style={styles.deleteLinkText}>Delete account</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -204,6 +216,16 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.75,
+  },
+  deleteLink: {
+    alignSelf: "center",
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+  },
+  deleteLinkText: {
+    color: Colors.textMuted,
+    fontSize: FontSize.md,
+    textDecorationLine: "underline",
   },
   logoutText: {
     color: Colors.danger,

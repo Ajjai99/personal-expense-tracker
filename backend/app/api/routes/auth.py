@@ -6,6 +6,7 @@ from app.api.deps import CurrentUser, SessionDep, SettingsDep
 from app.schemas.auth import (
     AuthResponse,
     ChangePasswordRequest,
+    DeleteAccountRequest,
     LoginRequest,
     ProfileUpdate,
     RefreshRequest,
@@ -62,3 +63,13 @@ async def change_password(
 ) -> TokenPair:
     """Change your password. Other devices are signed out; this one gets new tokens."""
     return await auth_service.change_password(session, user, body, settings)
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_me(body: DeleteAccountRequest, user: CurrentUser, session: SessionDep) -> None:
+    """Permanently delete your account and all of its data (needs `currentPassword`).
+
+    This can't be undone: transactions, categories, accounts, budgets and every
+    login session are removed immediately.
+    """
+    await auth_service.delete_account(session, user, body)
