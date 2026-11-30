@@ -4,19 +4,28 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import ScreenHeader from "@/components/layout/screen-header";
 import FormError from "@/components/ui/form-error";
+import OptionSheet from "@/components/ui/option-sheet";
+import FormRow from "@/features/add-transaction/components/form-row";
 import GradientButton from "@/components/ui/gradient-button";
 import IconInput from "@/components/ui/icon-input";
 import PasswordVisibilityToggle from "@/features/auth/components/password-visibility-toggle";
 import { EMAIL_MAX_LENGTH, normalizeEmail, PASSWORD_MAX_LENGTH } from "@/features/auth/validation";
+import { paydayLabel } from "@/features/onboarding/onboarding-logic";
 import { useGoHome } from "@/hooks/use-go-home";
 import { toApiError } from "@/services/api-error";
 import { useAuthStore } from "@/store/auth-store";
 import { Colors, FontSize, Spacing } from "@/theme";
+import { paiseToInput, parseRupeesInput } from "@/utils/rupee-input";
 
 import { isEmailChanged, PROFILE_NAME_MAX_LENGTH, validateProfileForm } from "../profile-validation";
 
+const PAYDAY_OPTIONS = Array.from({ length: 31 }, (_, i) => ({
+  value: String(i + 1),
+  label: paydayLabel(i + 1),
+}));
+
 /**
- * Edit Profile: change your name and email.
+ * Edit Profile: change your name, email, monthly income and payday.
  * Changing the email asks for your current password (the field appears only then).
  * After saving, the user is taken to the Dashboard with a confirmation.
  */
@@ -28,13 +37,23 @@ export default function EditProfileScreen() {
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [currentPassword, setCurrentPassword] = useState("");
+  const savedIncome = user?.monthlyIncome ?? null;
+  const [incomeText, setIncomeText] = useState(savedIncome !== null ? paiseToInput(savedIncome) : "");
+  const [payday, setPayday] = useState(user?.payday ?? 1);
+  const [paydaySheetOpen, setPaydaySheetOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const currentEmail = user?.email ?? "";
   const emailChanged = isEmailChanged(email, currentEmail);
-  const hasChanges = name.trim() !== user?.name || emailChanged;
+  // Income is optional: an empty field means "not set".
+  const incomeEntered = incomeText.trim() !== "";
+  const parsedIncome = incomeEntered ? parseRupeesInput(incomeText, "") : null;
+  const incomePaise = parsedIncome && "paise" in parsedIncome ? parsedIncome.paise : null;
+  const incomeChanged = incomeEntered ? incomePaise !== savedIncome : savedIncome !== null;
+  const paydayChanged = payday !== (user?.payday ?? 1);
+  const hasChanges = name.trim() !== user?.name || emailChanged || incomeChanged || paydayChanged;
 
   /** Updates a field and clears the error, since the user is fixing it. */
   function edit(setter: (value: string) => void) {
@@ -50,6 +69,10 @@ export default function EditProfileScreen() {
       setError(problem);
       return;
     }
+    if (parsedIncome && "error" in parsedIncome) {
+      setError(`Monthly income: ${parsedIncome.error}`);
+      return;
+    }
 
     setIsSaving(true);
     try {
@@ -57,6 +80,9 @@ export default function EditProfileScreen() {
       await updateProfile({
         name: name.trim(),
         ...(emailChanged ? { email: normalizeEmail(email), currentPassword } : {}),
+        // Clearing the field removes the income (sent as null).
+        ...(incomeChanged ? { monthlyIncome: incomePaise } : {}),
+        ...(paydayChanged ? { payday } : {}),
       });
       goHome("Profile updated");
     } catch (saveError) {
@@ -130,6 +156,25 @@ export default function EditProfileScreen() {
             </>
           )}
 
+          <Text style={styles.label}>Monthly income (₹)</Text>
+          <IconInput
+            icon="cash-outline"
+            value={incomeText}
+            onChangeText={edit(setIncomeText)}
+            placeholder="Optional, e.g. 50000"
+            accessibilityLabel="Monthly income in rupees"
+            keyboardType="decimal-pad"
+            maxLength={12}
+          />
+
+          <Text style={styles.label}>Payday</Text>
+          <FormRow
+            icon="calendar-outline"
+            label="Paid on"
+            value={paydayLabel(payday)}
+            onPress={() => setPaydaySheetOpen(true)}
+          />
+
           <FormError message={error} />
           <GradientButton
             label="Save changes"
@@ -140,6 +185,18 @@ export default function EditProfileScreen() {
           />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <OptionSheet
+        visible={paydaySheetOpen}
+        title="When are you paid?"
+        options={PAYDAY_OPTIONS}
+        selected={String(payday)}
+        onSelect={(value) => {
+          setPayday(Number(value));
+          setError(null);
+        }}
+        onClose={() => setPaydaySheetOpen(false)}
+      />
     </SafeAreaView>
   );
 }

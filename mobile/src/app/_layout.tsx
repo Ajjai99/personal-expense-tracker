@@ -14,7 +14,8 @@ void SplashScreen.preventAutoHideAsync();
  * Root navigator.
  *
  * `Stack.Protected` decides which screens exist for the current auth state:
- * signed-out users can only reach (auth); signed-in users can only reach the app.
+ * signed-out users can only reach (auth); a brand-new account only the welcome
+ * setup (onboarding); everyone else the app.
  * Logging in or out flips the guards and Expo Router redirects automatically
  * to the first available screen, `index`, which then sends the user onwards.
  *
@@ -24,6 +25,8 @@ void SplashScreen.preventAutoHideAsync();
  */
 export default function RootLayout() {
   const status = useAuthStore((state) => state.status);
+  // A new account sees the welcome setup until it's finished or skipped.
+  const needsSetup = useAuthStore((state) => state.user?.onboardingCompleted === false);
   const restoreSession = useAuthStore((state) => state.restoreSession);
 
   useEffect(() => {
@@ -51,7 +54,11 @@ export default function RootLayout() {
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
 
-        <Stack.Protected guard={status === "signedIn"}>
+        <Stack.Protected guard={status === "signedIn" && needsSetup}>
+          <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+        </Stack.Protected>
+
+        <Stack.Protected guard={status === "signedIn" && !needsSetup}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="add-expense" options={{ animation: "slide_from_right" }} />
           <Stack.Screen name="budgets" />

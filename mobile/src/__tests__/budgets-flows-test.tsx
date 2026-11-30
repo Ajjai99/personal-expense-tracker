@@ -82,7 +82,7 @@ it("rejects an invalid limit before calling the server", async () => {
   await fireEvent.changeText(screen.getByLabelText("Monthly limit in rupees"), "0");
   await pressButton("Save budget");
 
-  expect(screen.getByText("The limit must be more than ₹0.")).toBeTruthy();
+  expect(screen.getByText("The amount must be more than ₹0.")).toBeTruthy();
   expect(api.createBudget).not.toHaveBeenCalled();
 });
 
