@@ -1,11 +1,5 @@
-import PlaceholderScreen from "@/components/layout/placeholder-screen";
+import InsightsScreen from "@/features/insights/components/insights-screen";
 
 export default function InsightsRoute() {
-  return (
-    <PlaceholderScreen
-      title="Insights"
-      icon="stats-chart-outline"
-      subtitle="Spending trends and tips will appear here. Coming soon."
-    />
-  );
+  return <InsightsScreen />;
 }
