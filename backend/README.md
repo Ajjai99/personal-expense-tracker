@@ -26,6 +26,13 @@ Inspect the data:
 docker compose exec db psql -U expense -d expense_tracker
 ```
 
+Amounts are stored in **paise** (`50000` = ₹500.00) so totals never suffer floating-point
+rounding. For browsing, use the read-only view, which shows rupees and names instead of ids:
+
+```sql
+SELECT * FROM transactions_view ORDER BY occurred_at DESC;
+```
+
 ## Tests and checks
 
 The tests use a real Postgres database (`expense_tracker_test`, created automatically),

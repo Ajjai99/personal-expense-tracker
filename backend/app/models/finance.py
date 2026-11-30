@@ -25,6 +25,9 @@ from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 # Kept as CHECK-constrained strings rather than native Postgres enums,
 # because adding a value to a native enum needs awkward migrations.
 CATEGORY_KINDS = ("expense", "income")
+
+# Shown by DBeaver/psql (`\d+ transactions`) so nobody mistakes 50000 for ₹50,000.
+PAISE_COMMENT = "Amount in paise (₹1 = 100 paise): 50000 means ₹500.00"
 TRANSACTION_TYPES = ("expense", "income", "transfer")
 
 
@@ -87,7 +90,7 @@ class Transaction(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     type: Mapped[str] = mapped_column(String(16))
     # Always positive; `type` says whether money came in or went out.
-    amount: Mapped[int] = mapped_column(BigInteger)
+    amount: Mapped[int] = mapped_column(BigInteger, comment=PAISE_COMMENT)
     # No ON DELETE action: a category or account that is still in use can't be deleted.
     category_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("categories.id"), index=True)
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id"), index=True)
@@ -111,4 +114,4 @@ class Budget(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     category_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"))
-    limit_amount: Mapped[int] = mapped_column(BigInteger)
+    limit_amount: Mapped[int] = mapped_column(BigInteger, comment=PAISE_COMMENT)
