@@ -2,6 +2,7 @@ import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 
+import Toast from "@/components/ui/toast";
 import { useAuthStore } from "@/store/auth-store";
 import { Colors } from "@/theme";
 
@@ -9,17 +10,17 @@ import { Colors } from "@/theme";
 // so they never see the login screen flash before their dashboard.
 void SplashScreen.preventAutoHideAsync();
 
-/** When a protected screen becomes unavailable, go to `index`, which redirects. */
-export const unstable_settings = {
-  anchor: "index",
-};
-
 /**
  * Root navigator.
  *
  * `Stack.Protected` decides which screens exist for the current auth state:
  * signed-out users can only reach (auth); signed-in users can only reach the app.
- * Logging in or out flips the guards and Expo Router redirects automatically.
+ * Logging in or out flips the guards and Expo Router redirects automatically
+ * to the first available screen, `index`, which then sends the user onwards.
+ *
+ * No `anchor` is set on purpose: an anchor keeps `index` permanently at the
+ * bottom of the history, so Android's Back button on the Dashboard would land
+ * on `index` and be redirected straight back, and the app could never be left.
  */
 export default function RootLayout() {
   const status = useAuthStore((state) => state.status);
@@ -60,6 +61,9 @@ export default function RootLayout() {
           <Stack.Screen name="change-password" />
         </Stack.Protected>
       </Stack>
+
+      {/* Short confirmations ("Account deleted") shown above every screen. */}
+      <Toast />
     </>
   );
 }

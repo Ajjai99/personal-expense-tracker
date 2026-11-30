@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import ScreenHeader, { useGoBack } from "@/components/layout/screen-header";
+import ScreenHeader from "@/components/layout/screen-header";
 import FormError from "@/components/ui/form-error";
 import GradientButton from "@/components/ui/gradient-button";
 import IconInput from "@/components/ui/icon-input";
 import PasswordVisibilityToggle from "@/features/auth/components/password-visibility-toggle";
 import { EMAIL_MAX_LENGTH, normalizeEmail, PASSWORD_MAX_LENGTH } from "@/features/auth/validation";
+import { useGoHome } from "@/hooks/use-go-home";
 import { toApiError } from "@/services/api-error";
 import { useAuthStore } from "@/store/auth-store";
 import { Colors, FontSize, Spacing } from "@/theme";
@@ -17,9 +18,10 @@ import { isEmailChanged, PROFILE_NAME_MAX_LENGTH, validateProfileForm } from "..
 /**
  * Edit Profile: change your name and email.
  * Changing the email asks for your current password (the field appears only then).
+ * After saving, the user is taken to the Dashboard with a confirmation.
  */
 export default function EditProfileScreen() {
-  const goBack = useGoBack();
+  const goHome = useGoHome();
   const user = useAuthStore((state) => state.user);
   const updateProfile = useAuthStore((state) => state.updateProfile);
 
@@ -56,8 +58,7 @@ export default function EditProfileScreen() {
         name: name.trim(),
         ...(emailChanged ? { email: normalizeEmail(email), currentPassword } : {}),
       });
-      Alert.alert("Profile updated", "Your changes have been saved.");
-      goBack();
+      goHome("Profile updated");
     } catch (saveError) {
       setError(toApiError(saveError).message);
       setIsSaving(false);

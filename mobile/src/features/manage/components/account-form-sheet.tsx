@@ -13,6 +13,8 @@ interface AccountFormSheetProps {
   /** The account being edited, or undefined to create a new one. */
   account?: Account;
   onClose: () => void;
+  /** Called after a successful save, before the sheet closes. */
+  onSaved?: (mode: "created" | "updated") => void;
   /** Shows a "Delete account" button (edit mode only). */
   onDelete?: (account: Account) => void;
 }
@@ -25,6 +27,7 @@ export default function AccountFormSheet({
   visible,
   account,
   onClose,
+  onSaved,
   onDelete,
 }: AccountFormSheetProps) {
   const addAccount = useFinanceStore((state) => state.addAccount);
@@ -51,6 +54,7 @@ export default function AccountFormSheet({
       } else {
         await addAccount({ name: name.trim(), mask: trimmedMask || undefined });
       }
+      onSaved?.(account ? "updated" : "created");
       onClose();
     } catch (saveError) {
       setError(toApiError(saveError).message);

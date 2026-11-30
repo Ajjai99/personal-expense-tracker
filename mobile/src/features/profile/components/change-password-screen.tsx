@@ -1,7 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -11,12 +10,13 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import ScreenHeader, { useGoBack } from "@/components/layout/screen-header";
+import ScreenHeader from "@/components/layout/screen-header";
 import FormError from "@/components/ui/form-error";
 import GradientButton from "@/components/ui/gradient-button";
 import IconInput from "@/components/ui/icon-input";
 import PasswordVisibilityToggle from "@/features/auth/components/password-visibility-toggle";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/features/auth/validation";
+import { useGoHome } from "@/hooks/use-go-home";
 import { toApiError } from "@/services/api-error";
 import { useAuthStore } from "@/store/auth-store";
 import { Colors, FontSize, Radius, Spacing } from "@/theme";
@@ -38,10 +38,11 @@ const FIELDS: {
 
 /**
  * Change Password (signed in): current password + new password twice.
- * On success every other device is signed out; this one stays signed in.
+ * On success every other device is signed out, this one stays signed in, and
+ * the user is taken to the Dashboard with a confirmation.
  */
 export default function ChangePasswordScreen() {
-  const goBack = useGoBack();
+  const goHome = useGoHome();
   const changePassword = useAuthStore((state) => state.changePassword);
 
   const [values, setValues] = useState<PasswordFormValues>(EMPTY);
@@ -64,11 +65,7 @@ export default function ChangePasswordScreen() {
     setIsSaving(true);
     try {
       await changePassword(values.currentPassword, values.newPassword);
-      Alert.alert(
-        "Password changed",
-        "Use your new password next time you log in. Other devices have been signed out.",
-      );
-      goBack();
+      goHome("Password changed. Other devices were signed out.");
     } catch (submitError) {
       setError(toApiError(submitError).message);
       setIsSaving(false);

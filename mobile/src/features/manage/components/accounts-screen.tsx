@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ScreenHeader from "@/components/layout/screen-header";
+import { useGoHome } from "@/hooks/use-go-home";
 import { useFinanceStore } from "@/store/finance-store";
 import { Colors, FontSize, Spacing } from "@/theme";
 import type { Account } from "@/types/finance";
@@ -19,11 +20,13 @@ type Editor = { account?: Account } | null;
 /**
  * Manage Accounts (from Profile): list, add, rename, set last 4 digits, delete.
  * Deleting an account that has transactions moves them to another account first.
+ * After an edit or delete the user is taken to the Dashboard with a confirmation.
  */
 export default function AccountsScreen() {
   const accounts = useFinanceStore((state) => state.accounts);
   const transactions = useFinanceStore((state) => state.transactions);
   const removeAccount = useFinanceStore((state) => state.removeAccount);
+  const goHome = useGoHome();
 
   const [editor, setEditor] = useState<Editor>(null);
   // Bumped on every open so the form starts fresh (see AccountFormSheet).
@@ -34,6 +37,7 @@ export default function AccountsScreen() {
     countUsage: (account) => countAccountUsage(transactions, account.id),
     moveTargets: (account) => accountMoveTargets(accounts, account),
     remove: removeAccount,
+    onDeleted: (account) => goHome(`"${account.name}" deleted`),
   });
 
   function openEditor(account?: Account) {
@@ -75,6 +79,10 @@ export default function AccountsScreen() {
           visible
           account={editor.account}
           onClose={() => setEditor(null)}
+          // Edits finish on the Dashboard; adding keeps you here to add more.
+          onSaved={(mode) => {
+            if (mode === "updated") goHome("Account updated");
+          }}
           onDelete={(account) => {
             setEditor(null);
             startDelete(account);
