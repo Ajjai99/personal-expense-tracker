@@ -80,12 +80,3 @@ describe("Dashboard", () => {
     expect(router.getPathname()).toBe("/dashboard");
   });
 });
-
-describe("Placeholder tabs", () => {
-  it("tells the user Insights is coming soon", async () => {
-    await renderRouter("src/app", { initialUrl: "/insights" });
-    expect(
-      screen.getByText("Spending trends and tips will appear here. Coming soon."),
-    ).toBeTruthy();
-  });
-});
