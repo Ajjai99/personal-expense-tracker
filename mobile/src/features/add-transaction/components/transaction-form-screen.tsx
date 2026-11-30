@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useReducer, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ScreenHeader, { useGoBack } from "@/components/layout/screen-header";
@@ -11,6 +11,7 @@ import GradientButton from "@/components/ui/gradient-button";
 import OptionSheet from "@/components/ui/option-sheet";
 import SegmentedControl, { type SegmentOption } from "@/components/ui/segmented-control";
 import { toApiError } from "@/services/api-error";
+import { showDialog } from "@/store/dialog-store";
 import { useFinanceStore } from "@/store/finance-store";
 import { useToastStore } from "@/store/toast-store";
 import { Colors, FontSize, Spacing } from "@/theme";
@@ -127,7 +128,7 @@ export default function TransactionFormScreen({ transaction }: TransactionFormSc
   /** Edit only: confirm, delete, and return to Activity. */
   function confirmDelete() {
     if (!transaction) return;
-    Alert.alert(transaction.merchant, "Delete this transaction? This can't be undone.", [
+    showDialog(transaction.merchant, "Delete this transaction? This can't be undone.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -145,7 +146,7 @@ export default function TransactionFormScreen({ transaction }: TransactionFormSc
   }
 
   function handleQuickAction(_action: string, label: string) {
-    Alert.alert(label, "This option will be available in a future release.");
+    showDialog(label, "This option will be available in a future release.");
   }
 
   return (

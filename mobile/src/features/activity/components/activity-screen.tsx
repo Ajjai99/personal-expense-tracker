@@ -1,11 +1,12 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import EmptyState from "@/components/ui/empty-state";
 import { toApiError } from "@/services/api-error";
+import { showDialog } from "@/store/dialog-store";
 import { useFinanceStore } from "@/store/finance-store";
 import {
   filterTransactions,
@@ -50,7 +51,7 @@ export default function ActivityScreen() {
 
   /** Asks before deleting, since there is no undo yet. */
   function confirmDelete(transaction: Transaction) {
-    Alert.alert(transaction.merchant, "Delete this transaction?", [
+    showDialog(transaction.merchant, "Delete this transaction?", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -65,7 +66,7 @@ export default function ActivityScreen() {
     try {
       await deleteTransaction(id);
     } catch (deleteError) {
-      Alert.alert("Couldn't delete", toApiError(deleteError).message);
+      showDialog("Couldn't delete", toApiError(deleteError).message);
     }
   }
 

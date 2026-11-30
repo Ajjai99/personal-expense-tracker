@@ -1,9 +1,9 @@
-import { Alert } from "react-native";
-import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
 
 import { ApiError } from "@/services/api-error";
 import * as financeApi from "@/services/finance-api";
 import { useFinanceStore } from "@/store/finance-store";
+import { pressDialogButton } from "@/test-utils/dialog";
 import { createdOnServer, makeTransaction, signInWithData } from "@/test-utils/fixtures";
 
 /** Editing and deleting transactions from Activity, plus the recurring switch. */
@@ -24,12 +24,10 @@ const coffee = makeTransaction({
   date: coffeeDate.toISOString(),
 });
 
-let alertSpy: jest.SpyInstance;
 
 beforeEach(() => {
   jest.clearAllMocks();
   signInWithData([coffee]);
-  alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   // The server echoes the update back.
   api.updateTransaction.mockImplementation(async (id, changes) => ({
     ...coffee,
@@ -43,15 +41,10 @@ beforeEach(() => {
   api.createTransaction.mockImplementation(async (input) => createdOnServer(input));
 });
 
-afterEach(() => alertSpy.mockRestore());
 
 const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
 const pressButton = (name: string | RegExp) => fireEvent.press(screen.getByRole("button", { name }));
 
-async function confirmInAlert(text: string) {
-  const buttons = alertSpy.mock.calls.at(-1)?.[2] as { text: string; onPress?: () => void }[];
-  await act(async () => buttons.find((button) => button.text === text)?.onPress?.());
-}
 
 /** Opens Activity and taps the coffee row. */
 async function openCoffeeFromActivity() {
@@ -122,7 +115,7 @@ it("deletes from the edit screen after confirmation and returns to Activity", as
   const router = await openCoffeeFromActivity();
 
   await pressButton("Delete transaction");
-  await confirmInAlert("Delete");
+  await pressDialogButton("Delete");
 
   expect(api.deleteTransaction).toHaveBeenCalledWith("t-coffee");
   expect(router.getPathname()).toBe("/activity");

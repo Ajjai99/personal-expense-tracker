@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Alert } from "react-native";
 
 import OptionSheet from "@/components/ui/option-sheet";
 import { toApiError } from "@/services/api-error";
+import { showDialog } from "@/store/dialog-store";
 
 import { describeUsage } from "./manage-logic";
 
@@ -45,7 +45,7 @@ export function useDeleteWithMove<T extends Deletable>({
       await remove(item.id, moveTo?.id);
       onDeleted?.(item);
     } catch (error) {
-      Alert.alert(`Couldn't delete ${noun}`, toApiError(error).message);
+      showDialog(`Couldn't delete ${noun}`, toApiError(error).message);
     }
   }
 
@@ -53,7 +53,7 @@ export function useDeleteWithMove<T extends Deletable>({
     const used = countUsage(item);
 
     if (used === 0) {
-      Alert.alert(`Delete "${item.name}"?`, `This ${noun} isn't used by any transactions.`, [
+      showDialog(`Delete "${item.name}"?`, `This ${noun} isn't used by any transactions.`, [
         { text: "Cancel", style: "cancel" },
         { text: "Delete", style: "destructive", onPress: () => void runDelete(item) },
       ]);
@@ -61,7 +61,7 @@ export function useDeleteWithMove<T extends Deletable>({
     }
 
     if (moveTargets(item).length === 0) {
-      Alert.alert(
+      showDialog(
         `Can't delete "${item.name}"`,
         `It's used by ${describeUsage(used)} and there's no other ${noun} to move them to. ` +
           `Create another ${noun} first.`,
@@ -74,7 +74,7 @@ export function useDeleteWithMove<T extends Deletable>({
 
   function confirmMove(item: T, target: T) {
     const used = describeUsage(countUsage(item));
-    Alert.alert(
+    showDialog(
       `Delete "${item.name}"?`,
       `Its ${used} will be moved to "${target.name}". This can't be undone.`,
       [

@@ -1,5 +1,4 @@
-import { Alert } from "react-native";
-import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
 
 import { ApiError } from "@/services/api-error";
 import * as authApi from "@/services/auth-api";
@@ -7,6 +6,7 @@ import * as financeApi from "@/services/finance-api";
 import * as tokenStorage from "@/storage/token-storage";
 import { useAuthStore } from "@/store/auth-store";
 import { useFinanceStore } from "@/store/finance-store";
+import { pressDialogButton } from "@/test-utils/dialog";
 import {
   signInWithData,
   signOut,
@@ -40,12 +40,10 @@ const pressButton = (name: string) => fireEvent.press(screen.getByRole("button",
 const typeInto = (placeholder: string, text: string) =>
   fireEvent.changeText(screen.getByPlaceholderText(placeholder), text);
 
-let alertSpy: jest.SpyInstance;
 
 beforeEach(() => {
   jest.clearAllMocks();
   signOut();
-  alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   // Data the app loads right after signing in.
   finance.fetchCategories.mockResolvedValue(testCategories);
   finance.fetchAccounts.mockResolvedValue(testAccounts);
@@ -53,7 +51,6 @@ beforeEach(() => {
   finance.fetchAllTransactions.mockResolvedValue([]);
 });
 
-afterEach(() => alertSpy.mockRestore());
 
 describe("Login", () => {
   it("shows an inline error and stays on the screen when the email is invalid", async () => {
@@ -196,9 +193,8 @@ describe("Route protection and logout", () => {
     expect(screen.getByText("ajjai@example.com")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Log out" }));
 
-    // Confirm in the alert by pressing its destructive "Log out" button.
-    const buttons = alertSpy.mock.calls[0][2] as { text: string; onPress?: () => void }[];
-    await act(async () => buttons.find((button) => button.text === "Log out")?.onPress?.());
+    // Confirm in the themed dialog by pressing its destructive "Log out" button.
+    await pressDialogButton("Log out");
     await screen.findByPlaceholderText("Email");
 
     expect(auth.logout).toHaveBeenCalledWith("refresh-1");

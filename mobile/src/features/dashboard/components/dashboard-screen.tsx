@@ -1,12 +1,13 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Card from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import SegmentedControl, { type SegmentOption } from "@/components/ui/segmented-control";
 import { useAuthStore } from "@/store/auth-store";
+import { showDialog } from "@/store/dialog-store";
 import { useFinanceStore } from "@/store/finance-store";
 import type { Period } from "@/store/selectors";
 import { Colors, FontSize, Spacing } from "@/theme";
@@ -68,7 +69,7 @@ export default function DashboardScreen() {
   }
 
   function handleNotificationsPress() {
-    Alert.alert("Notifications", "Notifications will be available in a future release.");
+    showDialog("Notifications", "Notifications will be available in a future release.");
   }
 
   return (

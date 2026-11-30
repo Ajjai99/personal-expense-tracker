@@ -1,8 +1,8 @@
-import { Alert } from "react-native";
-import { act, fireEvent, renderRouter, screen, testRouter } from "expo-router/testing-library";
+import { fireEvent, renderRouter, screen, testRouter } from "expo-router/testing-library";
 
 import * as financeApi from "@/services/finance-api";
 import { useFinanceStore } from "@/store/finance-store";
+import { pressDialogButton } from "@/test-utils/dialog";
 import {
   makeTransaction,
   signInWithData,
@@ -17,13 +17,11 @@ jest.mock("@/storage/token-storage");
 
 const api = jest.mocked(financeApi);
 
-let alertSpy: jest.SpyInstance;
 
 beforeEach(() => {
   jest.clearAllMocks();
   // "Cash" and "Groceries" are used by one transaction each; others are unused.
   signInWithData([makeTransaction({ id: "t1", categoryId: "groceries", accountId: "cash" })]);
-  alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   // Reloads after a delete return the same reference data.
   api.fetchCategories.mockResolvedValue(testCategories);
   api.fetchAccounts.mockResolvedValue(testAccounts);
@@ -31,15 +29,9 @@ beforeEach(() => {
   api.fetchAllTransactions.mockResolvedValue([]);
 });
 
-afterEach(() => alertSpy.mockRestore());
 
 const pressButton = (name: string | RegExp) => fireEvent.press(screen.getByRole("button", { name }));
 
-/** Presses a button inside the most recent Alert.alert(...) call. */
-async function pressAlertButton(text: string) {
-  const buttons = alertSpy.mock.calls.at(-1)?.[2] as { text: string; onPress?: () => void }[];
-  await act(async () => buttons.find((button) => button.text === text)?.onPress?.());
-}
 
 describe("Accounts", () => {
   it("is reachable from Profile and lists accounts with usage", async () => {
@@ -108,7 +100,7 @@ describe("Accounts", () => {
 
     await fireEvent.press(screen.getByLabelText(/^Savings,/));
     await pressButton("Delete account");
-    await pressAlertButton("Delete");
+    await pressDialogButton("Delete");
 
     expect(api.deleteAccount).toHaveBeenCalledWith("savings", undefined);
     expect(screen.getByText('"Savings" deleted')).toBeTruthy();
@@ -124,7 +116,7 @@ describe("Accounts", () => {
 
     expect(screen.getByText('Move 1 transaction from "Cash" to…')).toBeTruthy();
     await pressButton("Everyday");
-    await pressAlertButton("Move and delete");
+    await pressDialogButton("Move and delete");
 
     expect(api.deleteAccount).toHaveBeenCalledWith("cash", "everyday");
   });
@@ -171,7 +163,7 @@ describe("Categories", () => {
     expect(screen.getByRole("button", { name: "Dining" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Salary" })).toBeNull();
     await pressButton("Dining");
-    await pressAlertButton("Move and delete");
+    await pressDialogButton("Move and delete");
 
     expect(api.deleteCategory).toHaveBeenCalledWith("groceries", "dining");
     expect(screen.getByText('"Groceries" deleted')).toBeTruthy();

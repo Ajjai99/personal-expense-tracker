@@ -1,6 +1,6 @@
-import { Alert } from "react-native";
-import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { fireEvent, renderRouter, screen, within } from "expo-router/testing-library";
 
+import { getDialog, pressDialogButton, queryDialog } from "@/test-utils/dialog";
 import { makeTransaction, signInWithData } from "@/test-utils/fixtures";
 
 /** Integration tests for the Home tab and the screens it links to. */
@@ -14,7 +14,6 @@ function thisMonth(day: number) {
   return new Date(now.getFullYear(), now.getMonth(), Math.min(day, now.getDate()), 9).toISOString();
 }
 
-let alertSpy: jest.SpyInstance;
 
 beforeEach(() => {
   signInWithData([
@@ -28,10 +27,8 @@ beforeEach(() => {
       date: thisMonth(1),
     }),
   ]);
-  alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 
-afterEach(() => alertSpy.mockRestore());
 
 describe("Dashboard", () => {
   it("greets the signed-in user and shows this month's totals", async () => {
@@ -67,7 +64,9 @@ describe("Dashboard", () => {
     await renderRouter("src/app", { initialUrl: "/dashboard" });
 
     await fireEvent.press(screen.getByRole("button", { name: "Notifications" }));
-    expect(alertSpy).toHaveBeenCalledWith("Notifications", expect.any(String));
+    expect(within(getDialog()).getByText("Notifications")).toBeTruthy();
+    await pressDialogButton("OK");
+    expect(queryDialog()).toBeNull();
   });
 
   it("opens Budgets from the budget card and comes back with the back button", async () => {

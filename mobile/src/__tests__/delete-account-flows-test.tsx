@@ -1,9 +1,9 @@
-import { Alert } from "react-native";
-import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { fireEvent, renderRouter, screen, within } from "expo-router/testing-library";
 
 import { ApiError } from "@/services/api-error";
 import * as authApi from "@/services/auth-api";
 import { useAuthStore } from "@/store/auth-store";
+import { getDialog, pressDialogButton, queryDialog } from "@/test-utils/dialog";
 import { signInWithData } from "@/test-utils/fixtures";
 
 /** Profile → Delete account, through the real routes with a mocked API. */
@@ -13,22 +13,15 @@ jest.mock("@/services/finance-api");
 jest.mock("@/storage/token-storage");
 
 const auth = jest.mocked(authApi);
-let alertSpy: jest.SpyInstance;
 
 beforeEach(() => {
   jest.clearAllMocks();
   signInWithData();
-  alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 
-afterEach(() => alertSpy.mockRestore());
 
 const pressButton = (name: string | RegExp) => fireEvent.press(screen.getByRole("button", { name }));
 
-async function confirmInAlert(text: string) {
-  const buttons = alertSpy.mock.calls.at(-1)?.[2] as { text: string; onPress?: () => void }[];
-  await act(async () => buttons.find((button) => button.text === text)?.onPress?.());
-}
 
 it("is reachable from Profile and explains what will be deleted", async () => {
   const router = await renderRouter("src/app", { initialUrl: "/profile" });
@@ -46,7 +39,7 @@ it("needs the password before asking for the final confirmation", async () => {
   await pressButton("Delete my account");
 
   expect(screen.getByText("Enter your password to confirm it's you.")).toBeTruthy();
-  expect(alertSpy).not.toHaveBeenCalled();
+  expect(queryDialog()).toBeNull();
 });
 
 it("does nothing if the final confirmation is cancelled", async () => {
@@ -54,7 +47,7 @@ it("does nothing if the final confirmation is cancelled", async () => {
 
   await fireEvent.changeText(screen.getByLabelText("Current password"), "correct-horse");
   await pressButton("Delete my account");
-  await confirmInAlert("Cancel");
+  await pressDialogButton("Cancel");
 
   expect(auth.deleteAccount).not.toHaveBeenCalled();
   expect(useAuthStore.getState().status).toBe("signedIn");
@@ -66,12 +59,9 @@ it("deletes the account and returns to Login with a confirmation", async () => {
 
   await fireEvent.changeText(screen.getByLabelText("Current password"), "correct-horse");
   await pressButton("Delete my account");
-  expect(alertSpy).toHaveBeenCalledWith(
-    "Delete your account?",
-    expect.stringContaining("can't be undone"),
-    expect.any(Array),
-  );
-  await confirmInAlert("Delete forever");
+  expect(within(getDialog()).getByText("Delete your account?")).toBeTruthy();
+  expect(within(getDialog()).getByText(/can't be undone/)).toBeTruthy();
+  await pressDialogButton("Delete forever");
   await screen.findByPlaceholderText("Email");
 
   expect(auth.deleteAccount).toHaveBeenCalledWith("correct-horse");
@@ -86,7 +76,7 @@ it("shows a wrong password inline and keeps the user signed in", async () => {
 
   await fireEvent.changeText(screen.getByLabelText("Current password"), "wrong-password");
   await pressButton("Delete my account");
-  await confirmInAlert("Delete forever");
+  await pressDialogButton("Delete forever");
 
   expect(screen.getByText("Your current password is incorrect.")).toBeTruthy();
   expect(router.getPathname()).toBe("/delete-account");

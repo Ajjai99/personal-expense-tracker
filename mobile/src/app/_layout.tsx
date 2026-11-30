@@ -2,6 +2,7 @@ import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 
+import AppDialog from "@/components/ui/app-dialog";
 import Toast from "@/components/ui/toast";
 import { useAuthStore } from "@/store/auth-store";
 import { Colors } from "@/theme";
@@ -73,6 +74,8 @@ export default function RootLayout() {
 
       {/* Short confirmations ("Account deleted") shown above every screen. */}
       <Toast />
+      {/* Themed confirmation dialogs (showDialog), above everything else. */}
+      <AppDialog />
     </>
   );
 }

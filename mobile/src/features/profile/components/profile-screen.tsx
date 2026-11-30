@@ -4,7 +4,6 @@ import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Card from "@/components/ui/card";
 import ManageRow from "@/features/manage/components/manage-row";
 import { useAuthStore } from "@/store/auth-store";
+import { showDialog } from "@/store/dialog-store";
 import { Colors, FontSize, Gradients, Radius, Spacing } from "@/theme";
 
 /**
@@ -32,7 +32,7 @@ export default function ProfileScreen() {
   const initial = user?.name.trim().charAt(0).toUpperCase() || "?";
 
   function confirmLogout() {
-    Alert.alert("Log out", "You'll need to log in again to see your data.", [
+    showDialog("Log out", "You'll need to log in again to see your data.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Log out",
