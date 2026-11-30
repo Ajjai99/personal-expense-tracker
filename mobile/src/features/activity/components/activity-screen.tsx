@@ -124,7 +124,7 @@ export default function ActivityScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
-            onRefresh={() => void load()}
+            onRefresh={() => void load({ pullToRefresh: true })}
             tintColor={Colors.primaryLight}
           />
         }

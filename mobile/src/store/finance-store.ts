@@ -21,13 +21,18 @@ interface FinanceState {
   budgets: Budget[];
 
   status: LoadStatus;
-  /** True while reloading data that is already on screen (pull-to-refresh). */
+  /** True only during a pull-to-refresh the user started (drives the spinner). */
   isRefreshing: boolean;
   /** User-facing message for the last failed load. */
   error: string | null;
 
-  /** Fetches everything for the signed-in user. Safe to call again to refresh. */
-  load: () => Promise<void>;
+  /**
+   * Fetches everything for the signed-in user. Safe to call again to refresh.
+   * Pass `{ pullToRefresh: true }` only when the user pulled down: other reloads
+   * (e.g. after a delete) stay silent, because toggling the iOS refresh spinner
+   * while its screen is hidden can leave it stuck on screen.
+   */
+  load: (options?: { pullToRefresh?: boolean }) => Promise<void>;
   /** Saves to the server first, then shows it. Throws `ApiError` on failure. */
   addTransaction: (input: NewTransaction) => Promise<Transaction>;
   /** Removes immediately, restores it if the server refuses. Throws `ApiError`. */
@@ -63,10 +68,12 @@ function sortNewestFirst(transactions: Transaction[]): Transaction[] {
 export const useFinanceStore = create<FinanceState>()((set, get) => ({
   ...EMPTY_DATA,
 
-  load: async () => {
+  load: async ({ pullToRefresh = false } = {}) => {
     const hasData = get().status === "ready";
-    // Keep showing existing data while refreshing; show a spinner on first load.
-    set(hasData ? { isRefreshing: true, error: null } : { status: "loading", error: null });
+    // First load: full-screen spinner. Later loads keep the data on screen and
+    // show the pull-to-refresh spinner only if the user pulled.
+    if (!hasData) set({ status: "loading", error: null });
+    else set({ isRefreshing: pullToRefresh, error: null });
 
     try {
       const [categories, accounts, budgets, transactions] = await Promise.all([
