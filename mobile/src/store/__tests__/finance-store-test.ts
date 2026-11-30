@@ -139,3 +139,35 @@ describe("categories and accounts", () => {
     expect(useFinanceStore.getState().accounts).toEqual(testAccounts);
   });
 });
+
+describe("refresh spinner", () => {
+  beforeEach(async () => {
+    await useFinanceStore.getState().load();
+  });
+
+  it("shows the spinner only for a pull-to-refresh", async () => {
+    const seen: boolean[] = [];
+    const unsubscribe = useFinanceStore.subscribe((state) => seen.push(state.isRefreshing));
+
+    await useFinanceStore.getState().load({ pullToRefresh: true });
+    expect(seen).toContain(true);
+    expect(useFinanceStore.getState().isRefreshing).toBe(false);
+
+    seen.length = 0;
+    await useFinanceStore.getState().load(); // background reload
+    expect(seen).not.toContain(true);
+    unsubscribe();
+  });
+
+  it("never turns the spinner on when reloading after a delete", async () => {
+    const seen: boolean[] = [];
+    const unsubscribe = useFinanceStore.subscribe((state) => seen.push(state.isRefreshing));
+    api.deleteAccount.mockResolvedValue();
+
+    await useFinanceStore.getState().removeAccount("savings", "everyday");
+
+    expect(api.fetchAllTransactions).toHaveBeenCalled();
+    expect(seen).not.toContain(true);
+    unsubscribe();
+  });
+});
