@@ -66,6 +66,7 @@ export default function RootLayout() {
           <Stack.Screen name="categories" />
           <Stack.Screen name="edit-profile" />
           <Stack.Screen name="change-password" />
+          <Stack.Screen name="delete-account" />
         </Stack.Protected>
       </Stack>
 

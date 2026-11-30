@@ -36,6 +36,11 @@ interface AuthState {
   updateProfile: (changes: authApi.ProfileChanges) => Promise<void>;
   /** Sets a new password; other devices are signed out, this one gets new tokens. */
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  /**
+   * Permanently deletes the account on the server, then clears everything on
+   * this device. Throws `ApiError` (e.g. wrong password) and stays signed in.
+   */
+  deleteAccount: (currentPassword: string) => Promise<void>;
   /** Used by the API client when the access token expires. Returns null on failure. */
   refreshAccessToken: () => Promise<string | null>;
   /** Clears everything locally; used when the server ends the session. */
@@ -98,6 +103,12 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     // The old refresh token was revoked by the server; keep the new session.
     await saveRefreshToken(tokens.refreshToken);
     set({ accessToken: tokens.accessToken });
+  },
+
+  deleteAccount: async (currentPassword) => {
+    await authApi.deleteAccount(currentPassword);
+    // The server has already revoked every session; just forget it locally.
+    await get().endSession();
   },
 
   refreshAccessToken: () => {

@@ -14,6 +14,7 @@ from app.models import RefreshToken, User
 from app.schemas.auth import (
     AuthResponse,
     ChangePasswordRequest,
+    DeleteAccountRequest,
     LoginRequest,
     ProfileUpdate,
     RegisterRequest,
@@ -178,6 +179,21 @@ async def change_password(
     tokens = await _issue_tokens(session, user.id, family_id=uuid.uuid4(), settings=settings)
     await session.commit()
     return tokens
+
+
+async def delete_account(session: AsyncSession, user: User, data: DeleteAccountRequest) -> None:
+    """Permanently deletes the user and everything that belongs to them.
+
+    Deleting the `users` row is enough: every user-owned table (categories,
+    accounts, transactions, budgets, refresh tokens) references it with
+    ON DELETE CASCADE, so PostgreSQL removes all of it in the same transaction,
+    and all sessions on every device stop working.
+    TODO(blob-storage): also delete the user's receipt files once they exist.
+    """
+    if not security.verify_password(user.password_hash, data.current_password):
+        raise ValidationFailedError(WRONG_CURRENT_PASSWORD)
+    await session.delete(user)
+    await session.commit()
 
 
 # --- Helpers -----------------------------------------------------------------

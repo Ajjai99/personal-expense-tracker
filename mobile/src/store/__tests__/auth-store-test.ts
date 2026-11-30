@@ -158,3 +158,30 @@ describe("profile and password", () => {
     expect(useAuthStore.getState()).toMatchObject({ status: "signedIn", accessToken: "access-1" });
   });
 });
+
+describe("deleteAccount", () => {
+  beforeEach(() => {
+    useAuthStore.setState({ status: "signedIn", user: testUser, accessToken: "access-1" });
+    useFinanceStore.setState({ categories: testCategories, status: "ready" });
+  });
+
+  it("deletes on the server, then clears everything on this device", async () => {
+    auth.deleteAccount.mockResolvedValue();
+    await useAuthStore.getState().deleteAccount("correct-horse");
+
+    expect(auth.deleteAccount).toHaveBeenCalledWith("correct-horse");
+    expect(storage.clearRefreshToken).toHaveBeenCalled();
+    expect(useAuthStore.getState()).toMatchObject({ status: "signedOut", user: null, accessToken: null });
+    expect(useFinanceStore.getState()).toMatchObject({ categories: [], status: "idle" });
+  });
+
+  it("stays signed in with all data if the password is wrong", async () => {
+    auth.deleteAccount.mockRejectedValue(new ApiError("Your current password is incorrect.", 422));
+    await expect(useAuthStore.getState().deleteAccount("wrong")).rejects.toThrow(
+      "Your current password is incorrect.",
+    );
+    expect(useAuthStore.getState().status).toBe("signedIn");
+    expect(storage.clearRefreshToken).not.toHaveBeenCalled();
+    expect(useFinanceStore.getState().categories).toEqual(testCategories);
+  });
+});

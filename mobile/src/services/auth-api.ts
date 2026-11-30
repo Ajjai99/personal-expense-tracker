@@ -82,3 +82,8 @@ export async function changePassword(
   const { data } = await api.post<TokenPair>("/me/password", { currentPassword, newPassword });
   return data;
 }
+
+/** Permanently deletes the account and all of its data. Needs the current password. */
+export async function deleteAccount(currentPassword: string): Promise<void> {
+  await api.delete("/me", { data: { currentPassword } });
+}

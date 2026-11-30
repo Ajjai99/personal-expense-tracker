@@ -75,6 +75,7 @@ with a timezone (always returned in UTC). Errors look like `{"detail": "message 
 | GET | `/api/v1/me` | Current user |
 | PATCH | `/api/v1/me` | Change name/email (a new email needs `currentPassword`) |
 | POST | `/api/v1/me/password` | Change password; signs out other devices, returns new tokens |
+| DELETE | `/api/v1/me` | Permanently delete the account and all its data (body: `currentPassword`) |
 | GET/POST | `/api/v1/categories`, `/api/v1/accounts` | List / create |
 | PATCH | `/api/v1/categories/{id}`, `/api/v1/accounts/{id}` | Edit (category kind is fixed; account `mask: null` clears digits) |
 | DELETE | `/api/v1/categories/{id}`, `/api/v1/accounts/{id}` | Delete; if transactions use it, pass `?moveTo=<id>` to re-assign them first |
