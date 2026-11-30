@@ -48,6 +48,11 @@ interface FinanceState {
   addAccount: (input: financeApi.AccountInput) => Promise<Account>;
   editAccount: (id: string, changes: financeApi.AccountInput) => Promise<void>;
   removeAccount: (id: string, moveToId?: string) => Promise<void>;
+
+  // Budgets (monthly limit per expense category). Throw `ApiError` on failure.
+  addBudget: (categoryId: string, limit: number) => Promise<Budget>;
+  editBudget: (id: string, limit: number) => Promise<void>;
+  removeBudget: (id: string) => Promise<void>;
 }
 
 const EMPTY_DATA = {
@@ -153,6 +158,22 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
   removeAccount: async (id, moveToId) => {
     await financeApi.deleteAccount(id, moveToId);
     await get().load();
+  },
+
+  addBudget: async (categoryId, limit) => {
+    const created = await financeApi.createBudget(categoryId, limit);
+    set((state) => ({ budgets: [...state.budgets, created] }));
+    return created;
+  },
+
+  editBudget: async (id, limit) => {
+    const updated = await financeApi.updateBudget(id, limit);
+    set((state) => ({ budgets: replaceById(state.budgets, updated) }));
+  },
+
+  removeBudget: async (id) => {
+    await financeApi.deleteBudget(id);
+    set((state) => ({ budgets: state.budgets.filter((budget) => budget.id !== id) }));
   },
 }));
 

@@ -3,6 +3,7 @@ import type {
   Budget,
   Category,
   NewTransaction,
+  Paise,
   Transaction,
 } from "@/types/finance";
 
@@ -108,6 +109,21 @@ export async function deleteAccount(id: string, moveToId?: string): Promise<void
 export async function fetchBudgets(): Promise<Budget[]> {
   const { data } = await api.get<Budget[]>("/budgets");
   return data;
+}
+
+/** One budget per expense category; `limit` is the monthly limit in paise. */
+export async function createBudget(categoryId: string, limit: Paise): Promise<Budget> {
+  const { data } = await api.post<Budget>("/budgets", { categoryId, limit });
+  return data;
+}
+
+export async function updateBudget(id: string, limit: Paise): Promise<Budget> {
+  const { data } = await api.put<Budget>(`/budgets/${id}`, { limit });
+  return data;
+}
+
+export async function deleteBudget(id: string): Promise<void> {
+  await api.delete(`/budgets/${id}`);
 }
 
 // --- Transactions -------------------------------------------------------------
