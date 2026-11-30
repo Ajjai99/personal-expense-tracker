@@ -2,20 +2,20 @@ import type {
   Account,
   Category,
   NewTransaction,
+  Transaction,
   TransactionType,
 } from "@/types/finance";
-import { addDays, formatFullDate, formatRelativeDay } from "@/utils/date";
+import { addDays, formatFullDate, isSameDay, startOfDay } from "@/utils/date";
+import { paiseToInput } from "@/utils/rupee-input";
 
 import { amountInputToPaise, applyKey, type KeypadKey } from "./amount-input";
 
 /*
- * State and rules for the Add Transaction form, kept free of React so every
- * rule can be unit tested. The screen uses `transactionFormReducer` via
+ * State and rules for the Add / Edit Transaction form, kept free of React so
+ * every rule can be unit tested. The screen uses `transactionFormReducer` via
  * `useReducer` and calls `buildNewTransaction` on submit.
  */
 
-/** How many past days the date picker offers (today included). */
-export const DATE_CHOICES = 7;
 export const NOTE_MAX_LENGTH = 80;
 
 export interface TransactionFormState {
@@ -27,9 +27,11 @@ export interface TransactionFormState {
   accountId: string;
   /** Destination account, only used for transfers. */
   toAccountId: string;
-  /** 0 = today, 1 = yesterday, … up to DATE_CHOICES - 1. */
-  daysAgo: number;
+  /** The chosen day (local midnight). Never in the future. */
+  date: Date;
   note: string;
+  /** Marks a regular payment (rent, salary, subscriptions). A label only. */
+  isRecurring: boolean;
 }
 
 export type TransactionFormAction =
@@ -39,19 +41,53 @@ export type TransactionFormAction =
   | { type: "selectCategory"; categoryId: string }
   | { type: "setAccount"; accountId: string }
   | { type: "setToAccount"; accountId: string }
-  | { type: "setDaysAgo"; daysAgo: number }
-  | { type: "setNote"; note: string };
+  | { type: "setDate"; date: Date }
+  | { type: "setNote"; note: string }
+  | { type: "toggleRecurring" };
 
-/** Empty form: expense, first account as source, second as transfer target. */
-export function createInitialFormState(accounts: Account[]): TransactionFormState {
+/** Empty form for a new transaction: expense, today, first account → second. */
+export function createInitialFormState(accounts: Account[], today: Date): TransactionFormState {
   return {
     type: "expense",
     amount: "",
     categoryId: undefined,
     accountId: accounts[0]?.id ?? "",
     toAccountId: accounts[1]?.id ?? accounts[0]?.id ?? "",
-    daysAgo: 0,
+    date: startOfDay(today),
     note: "",
+    isRecurring: false,
+  };
+}
+
+/**
+ * Pre-fills the form from an existing transaction (Edit). The app stores the
+ * note as the transaction's title (merchant) when one was typed, so the Note
+ * field shows the title unless it's just the automatic one (category name or
+ * "Transfer to …").
+ */
+export function formStateFromTransaction(
+  transaction: Transaction,
+  accounts: Account[],
+  categories: Category[],
+): TransactionFormState {
+  const category = categories.find((c) => c.id === transaction.categoryId);
+  const isAutomaticTitle =
+    transaction.type === "transfer"
+      ? transaction.merchant.startsWith("Transfer to ")
+      : transaction.merchant === category?.name;
+
+  return {
+    type: transaction.type,
+    amount: paiseToInput(transaction.amount),
+    categoryId: transaction.categoryId,
+    accountId: transaction.accountId,
+    toAccountId:
+      transaction.toAccountId ??
+      accounts.find((a) => a.id !== transaction.accountId)?.id ??
+      transaction.accountId,
+    date: startOfDay(new Date(transaction.date)),
+    note: transaction.note ?? (isAutomaticTitle ? "" : transaction.merchant),
+    isRecurring: transaction.isRecurring,
   };
 }
 
@@ -84,10 +120,12 @@ export function transactionFormReducer(
         : { ...state, accountId: action.accountId };
     case "setToAccount":
       return { ...state, toAccountId: action.accountId };
-    case "setDaysAgo":
-      return { ...state, daysAgo: action.daysAgo };
+    case "setDate":
+      return { ...state, date: startOfDay(action.date) };
     case "setNote":
       return { ...state, note: action.note };
+    case "toggleRecurring":
+      return { ...state, isRecurring: !state.isRecurring };
   }
 }
 
@@ -118,12 +156,21 @@ export function canSubmitTransaction(
 }
 
 /**
- * The selected day at the current time of day, so a new entry sorts
- * sensibly among others on the same day.
+ * The timestamp to store for the chosen day.
+ * - Editing without changing the day keeps the original timestamp exactly.
+ * - Otherwise the chosen day gets a time of day (the original one when
+ *   editing, the current one when adding), so entries sort sensibly.
  */
-export function resolveTransactionDate(today: Date, daysAgo: number, now: Date): Date {
-  const date = addDays(today, -daysAgo);
-  date.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+export function resolveTransactionDate(day: Date, now: Date, original?: Date): Date {
+  if (original && isSameDay(original, day)) return new Date(original);
+  const timeSource = original ?? now;
+  const date = startOfDay(day);
+  date.setHours(
+    timeSource.getHours(),
+    timeSource.getMinutes(),
+    timeSource.getSeconds(),
+    timeSource.getMilliseconds(),
+  );
   return date;
 }
 
@@ -132,11 +179,11 @@ export function resolveTransactionDate(today: Date, daysAgo: number, now: Date):
  *
  * The design has no merchant field, so the title is: the note if given,
  * otherwise the category name; transfers are titled "Transfer to <account>".
- * Call only when `canSubmitTransaction` is true.
+ * Pass `originalDate` when editing. Call only when `canSubmitTransaction` is true.
  */
 export function buildNewTransaction(
   state: TransactionFormState,
-  context: { categories: Category[]; accounts: Account[]; today: Date; now: Date },
+  context: { categories: Category[]; accounts: Account[]; now: Date; originalDate?: Date },
 ): NewTransaction {
   const isTransfer = state.type === "transfer";
   const note = state.note.trim();
@@ -156,8 +203,22 @@ export function buildNewTransaction(
     merchant,
     // Don't store the note twice when it already became the title.
     note: note && note !== merchant ? note : undefined,
-    date: resolveTransactionDate(context.today, state.daysAgo, context.now).toISOString(),
-    isRecurring: false,
+    date: resolveTransactionDate(state.date, context.now, context.originalDate).toISOString(),
+    isRecurring: state.isRecurring,
+  };
+}
+
+/**
+ * The PATCH body for saving an edit: every field, with `null` for empty
+ * optional ones so that, e.g., turning a transfer into an expense clears its
+ * destination account on the server.
+ */
+export function toUpdatePayload(transaction: NewTransaction) {
+  return {
+    ...transaction,
+    categoryId: transaction.categoryId ?? null,
+    toAccountId: transaction.toAccountId ?? null,
+    note: transaction.note ?? null,
   };
 }
 
@@ -167,20 +228,9 @@ export function formatAccountLabel(account: Account | undefined): string {
   return account.mask ? `${account.name} ··${account.mask}` : account.name;
 }
 
-/** "Today, 29 Nov 2026" for today, otherwise "28 Nov 2026". */
-export function formatSelectedDate(today: Date, daysAgo: number): string {
-  const day = addDays(today, -daysAgo);
-  return daysAgo === 0 ? `Today, ${formatFullDate(day)}` : formatFullDate(day);
-}
-
-/** Choices for the date picker: Today, Yesterday, then weekday names. */
-export function buildDateOptions(today: Date, count = DATE_CHOICES) {
-  return Array.from({ length: count }, (_, daysAgo) => {
-    const day = addDays(today, -daysAgo);
-    return {
-      value: String(daysAgo),
-      label: formatRelativeDay(day, today),
-      description: formatFullDate(day),
-    };
-  });
+/** "Today, 30 Nov 2026", "Yesterday, 29 Nov 2026" or "28 Nov 2026". */
+export function formatSelectedDate(date: Date, today: Date): string {
+  if (isSameDay(date, today)) return `Today, ${formatFullDate(date)}`;
+  if (isSameDay(date, addDays(today, -1))) return `Yesterday, ${formatFullDate(date)}`;
+  return formatFullDate(date);
 }

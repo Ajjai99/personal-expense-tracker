@@ -35,6 +35,8 @@ interface FinanceState {
   load: (options?: { pullToRefresh?: boolean }) => Promise<void>;
   /** Saves to the server first, then shows it. Throws `ApiError` on failure. */
   addTransaction: (input: NewTransaction) => Promise<Transaction>;
+  /** Saves an edit to the server, then shows it. Throws `ApiError` on failure. */
+  updateTransaction: (id: string, input: NewTransaction) => Promise<Transaction>;
   /** Removes immediately, restores it if the server refuses. Throws `ApiError`. */
   deleteTransaction: (id: string) => Promise<void>;
   /** Forgets all data (on logout), so the next user never sees it. */
@@ -109,6 +111,18 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
     const created = await financeApi.createTransaction(input);
     set((state) => ({ transactions: sortNewestFirst([created, ...state.transactions]) }));
     return created;
+  },
+
+  updateTransaction: async (id, input) => {
+    // Send every field, with null for empty optional ones (see toUpdatePayload).
+    const updated = await financeApi.updateTransaction(id, {
+      ...input,
+      categoryId: input.categoryId ?? null,
+      toAccountId: input.toAccountId ?? null,
+      note: input.note ?? null,
+    });
+    set((state) => ({ transactions: sortNewestFirst(replaceById(state.transactions, updated)) }));
+    return updated;
   },
 
   deleteTransaction: async (id) => {

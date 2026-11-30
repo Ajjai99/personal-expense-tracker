@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -20,9 +21,11 @@ import TransactionRow from "./transaction-row";
 
 /**
  * Activity tab: every transaction, newest first, grouped by day.
- * Users can search, filter by type, pull to refresh, and long-press a row to delete it.
+ * Users can search, filter by type, pull to refresh, tap a row to edit it
+ * and long-press a row to delete it.
  */
 export default function ActivityScreen() {
+  const router = useRouter();
   const transactions = useFinanceStore((state) => state.transactions);
   const categories = useFinanceStore((state) => state.categories);
   const accounts = useFinanceStore((state) => state.accounts);
@@ -115,6 +118,7 @@ export default function ActivityScreen() {
             category={item.categoryId ? categoryById.get(item.categoryId) : undefined}
             account={accountById.get(item.accountId)}
             toAccount={item.toAccountId ? accountById.get(item.toAccountId) : undefined}
+            onPress={(tx) => router.push({ pathname: "/transaction/[id]", params: { id: tx.id } })}
             onLongPress={confirmDelete}
           />
         )}

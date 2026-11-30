@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Colors, FontSize, Spacing } from "@/theme";
@@ -8,6 +9,8 @@ interface ScreenHeaderProps {
   title: string;
   /** Overrides the default back behaviour (see `useGoBack`). */
   onBack?: () => void;
+  /** Optional action on the right, e.g. a delete button. */
+  right?: ReactNode;
 }
 
 /**
@@ -23,7 +26,7 @@ export function useGoBack() {
 }
 
 /** Back arrow + title for stack screens that hide the native header. */
-export default function ScreenHeader({ title, onBack }: ScreenHeaderProps) {
+export default function ScreenHeader({ title, onBack, right }: ScreenHeaderProps) {
   const goBack = useGoBack();
 
   return (
@@ -40,6 +43,7 @@ export default function ScreenHeader({ title, onBack }: ScreenHeaderProps) {
       <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
         {title}
       </Text>
+      {right}
     </View>
   );
 }

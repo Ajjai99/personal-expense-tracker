@@ -1,11 +1,12 @@
 import {
-  buildDateOptions,
   buildNewTransaction,
   canSubmitTransaction,
   createInitialFormState,
   formatAccountLabel,
   formatSelectedDate,
+  formStateFromTransaction,
   resolveTransactionDate,
+  toUpdatePayload,
   transactionFormReducer,
   type TransactionFormAction,
   type TransactionFormState,
@@ -25,7 +26,7 @@ const accounts: Account[] = [
 const TODAY = new Date(2026, 10, 29);
 const NOW = new Date(2026, 10, 29, 14, 30, 15);
 
-const initial = createInitialFormState(accounts);
+const initial = createInitialFormState(accounts, NOW);
 const run = (...actions: TransactionFormAction[]) =>
   actions.reduce(transactionFormReducer, initial);
 const keys = (digits: string): TransactionFormAction[] =>
@@ -39,8 +40,9 @@ describe("transactionFormReducer", () => {
       categoryId: undefined,
       accountId: "everyday",
       toAccountId: "savings",
-      daysAgo: 0,
+      date: TODAY,
       note: "",
+      isRecurring: false,
     });
   });
 
@@ -94,7 +96,7 @@ describe("canSubmitTransaction", () => {
 });
 
 describe("buildNewTransaction", () => {
-  const context = { categories, accounts, today: TODAY, now: NOW };
+  const context = { categories, accounts, now: NOW };
 
   it("uses the note as the title and doesn't repeat it", () => {
     const state = run(
@@ -113,6 +115,15 @@ describe("buildNewTransaction", () => {
       date: new Date(2026, 10, 29, 14, 30, 15).toISOString(),
       isRecurring: false,
     });
+  });
+
+  it("saves the recurring flag", () => {
+    const state = run(
+      ...keys("2200"),
+      { type: "selectCategory", categoryId: "dining" },
+      { type: "toggleRecurring" },
+    );
+    expect(buildNewTransaction(state, context).isRecurring).toBe(true);
   });
 
   it("falls back to the category name without a note", () => {
@@ -134,8 +145,22 @@ describe("buildNewTransaction", () => {
     });
   });
 
-  it("dates past entries on the chosen day at the current time", () => {
-    expect(resolveTransactionDate(TODAY, 2, NOW)).toEqual(new Date(2026, 10, 27, 14, 30, 15));
+  it("dates new entries on the chosen day at the current time", () => {
+    expect(resolveTransactionDate(new Date(2026, 10, 27), NOW)).toEqual(
+      new Date(2026, 10, 27, 14, 30, 15),
+    );
+  });
+
+  it("keeps an edited entry's exact timestamp when the day is unchanged", () => {
+    const original = new Date(2026, 9, 5, 8, 15, 0);
+    expect(resolveTransactionDate(new Date(2026, 9, 5), NOW, original)).toEqual(original);
+  });
+
+  it("keeps an edited entry's time of day when it moves to another day", () => {
+    const original = new Date(2026, 9, 5, 8, 15, 0);
+    expect(resolveTransactionDate(new Date(2026, 9, 9), NOW, original)).toEqual(
+      new Date(2026, 9, 9, 8, 15, 0),
+    );
   });
 });
 
@@ -147,14 +172,70 @@ describe("labels", () => {
   });
 
   it("formats the selected date", () => {
-    expect(formatSelectedDate(TODAY, 0)).toBe("Today, 29 Nov 2026");
-    expect(formatSelectedDate(TODAY, 1)).toBe("28 Nov 2026");
+    expect(formatSelectedDate(TODAY, NOW)).toBe("Today, 29 Nov 2026");
+    expect(formatSelectedDate(new Date(2026, 10, 28), NOW)).toBe("Yesterday, 28 Nov 2026");
+    expect(formatSelectedDate(new Date(2026, 9, 2), NOW)).toBe("2 Oct 2026");
+  });
+});
+
+describe("editing", () => {
+  const base = {
+    id: "t1",
+    amount: 45_050,
+    accountId: "everyday",
+    date: new Date(2026, 9, 5, 8, 15).toISOString(),
+    isRecurring: true,
+  };
+
+  it("pre-fills the form, showing a typed title in the Note field", () => {
+    const state = formStateFromTransaction(
+      { ...base, type: "expense", categoryId: "dining", merchant: "Team lunch" },
+      accounts,
+      categories,
+    );
+    expect(state).toEqual({
+      type: "expense",
+      amount: "450.50",
+      categoryId: "dining",
+      accountId: "everyday",
+      toAccountId: "savings",
+      date: new Date(2026, 9, 5),
+      note: "Team lunch",
+      isRecurring: true,
+    });
   });
 
-  it("offers today, yesterday and five more days", () => {
-    const options = buildDateOptions(TODAY);
-    expect(options).toHaveLength(7);
-    expect(options.slice(0, 3).map((o) => o.label)).toEqual(["Today", "Yesterday", "Fri, 27 Nov"]);
-    expect(options[6]).toEqual({ value: "6", label: "Mon, 23 Nov", description: "23 Nov 2026" });
+  it("leaves Note empty when the title is just the category name", () => {
+    const state = formStateFromTransaction(
+      { ...base, type: "income", categoryId: "salary", merchant: "Salary" },
+      accounts,
+      categories,
+    );
+    expect(state.note).toBe("");
+  });
+
+  it("round-trips: saving an untouched form changes nothing", () => {
+    const original = { ...base, type: "expense" as const, categoryId: "dining", merchant: "Team lunch" };
+    const saved = buildNewTransaction(formStateFromTransaction(original, accounts, categories), {
+      categories,
+      accounts,
+      now: NOW,
+      originalDate: new Date(original.date),
+    });
+    const { id: _id, ...unchanged } = original;
+    expect(saved).toEqual({ ...unchanged, toAccountId: undefined, note: undefined });
+  });
+
+  it("sends null for cleared optional fields", () => {
+    const payload = toUpdatePayload({
+      type: "expense",
+      amount: 100,
+      categoryId: "dining",
+      accountId: "everyday",
+      merchant: "X",
+      date: NOW.toISOString(),
+      isRecurring: false,
+    });
+    expect(payload).toMatchObject({ toAccountId: null, note: null, categoryId: "dining" });
   });
 });
