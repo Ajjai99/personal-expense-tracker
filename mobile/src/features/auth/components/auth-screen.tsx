@@ -2,7 +2,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -19,6 +18,7 @@ import GradientButton from "@/components/ui/gradient-button";
 import IconInput from "@/components/ui/icon-input";
 import SegmentedControl, { type SegmentOption } from "@/components/ui/segmented-control";
 import { useAuthStore } from "@/store/auth-store";
+import { showDialog } from "@/store/dialog-store";
 import { Colors, FontSize, Gradients, Spacing } from "@/theme";
 
 import type { AuthCredentials, AuthMode } from "../types";
@@ -89,14 +89,14 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
   }
 
   function handleForgotPassword() {
-    Alert.alert(
+    showDialog(
       "Forgot password",
       "Password reset isn't available yet. Please contact support to reset your password.",
     );
   }
 
   function handleSocialSignIn(provider: SocialProvider) {
-    Alert.alert(
+    showDialog(
       `${provider} sign-in`,
       "This sign-in option will be introduced in a future release.",
     );

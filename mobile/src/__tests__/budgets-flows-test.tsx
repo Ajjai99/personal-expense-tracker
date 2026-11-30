@@ -1,8 +1,8 @@
-import { Alert } from "react-native";
-import { act, fireEvent, renderRouter, screen, testRouter } from "expo-router/testing-library";
+import { fireEvent, renderRouter, screen, testRouter } from "expo-router/testing-library";
 
 import * as financeApi from "@/services/finance-api";
 import { useFinanceStore } from "@/store/finance-store";
+import { pressDialogButton } from "@/test-utils/dialog";
 import { makeTransaction, signInWithData } from "@/test-utils/fixtures";
 
 /** Budget Status screen, driven through the real routes with a mocked API. */
@@ -18,23 +18,16 @@ function thisMonth(day: number) {
   return new Date(now.getFullYear(), now.getMonth(), Math.min(day, now.getDate()), 9).toISOString();
 }
 
-let alertSpy: jest.SpyInstance;
 
 beforeEach(() => {
   jest.clearAllMocks();
   // Fixture budget: Dining ₹20,000/month. Spent ₹4,500 on Dining this month.
   signInWithData([makeTransaction({ categoryId: "dining", amount: 450_000, date: thisMonth(1) })]);
-  alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 
-afterEach(() => alertSpy.mockRestore());
 
 const pressButton = (name: string | RegExp) => fireEvent.press(screen.getByRole("button", { name }));
 
-async function pressAlertButton(text: string) {
-  const buttons = alertSpy.mock.calls.at(-1)?.[2] as { text: string; onPress?: () => void }[];
-  await act(async () => buttons.find((button) => button.text === text)?.onPress?.());
-}
 
 it("opens from the Dashboard card and shows this month's progress", async () => {
   const router = await renderRouter("src/app", { initialUrl: "/dashboard" });
@@ -111,7 +104,7 @@ it("deletes a budget after confirmation and finishes on the Dashboard", async ()
 
   await fireEvent.press(screen.getByLabelText(/^Dining:/));
   await pressButton("Delete budget");
-  await pressAlertButton("Delete");
+  await pressDialogButton("Delete");
 
   expect(api.deleteBudget).toHaveBeenCalledWith("budget-1");
   expect(screen.getByText("Dining budget deleted")).toBeTruthy();

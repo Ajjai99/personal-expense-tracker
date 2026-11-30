@@ -2,7 +2,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -20,6 +19,7 @@ import PasswordVisibilityToggle from "@/features/auth/components/password-visibi
 import { PASSWORD_MAX_LENGTH } from "@/features/auth/validation";
 import { toApiError } from "@/services/api-error";
 import { useAuthStore } from "@/store/auth-store";
+import { showDialog } from "@/store/dialog-store";
 import { useToastStore } from "@/store/toast-store";
 import { Colors, FontSize, Radius, Spacing } from "@/theme";
 
@@ -51,7 +51,7 @@ export default function DeleteAccountScreen() {
       setError("Enter your password to confirm it's you.");
       return;
     }
-    Alert.alert(
+    showDialog(
       "Delete your account?",
       "All of your data will be erased permanently. This can't be undone.",
       [

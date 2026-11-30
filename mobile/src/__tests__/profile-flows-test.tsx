@@ -1,4 +1,3 @@
-import { Alert } from "react-native";
 import { fireEvent, renderRouter, screen, testRouter } from "expo-router/testing-library";
 
 import { ApiError } from "@/services/api-error";
@@ -16,15 +15,12 @@ jest.mock("@/storage/token-storage");
 const auth = jest.mocked(authApi);
 const storage = jest.mocked(tokenStorage);
 
-let alertSpy: jest.SpyInstance;
 
 beforeEach(() => {
   jest.clearAllMocks();
   signInWithData();
-  alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 
-afterEach(() => alertSpy.mockRestore());
 
 const pressButton = (name: string | RegExp) => fireEvent.press(screen.getByRole("button", { name }));
 const typeInto = (label: string, text: string) =>

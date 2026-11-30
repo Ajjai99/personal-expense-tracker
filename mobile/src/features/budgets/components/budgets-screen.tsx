@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ScreenHeader from "@/components/layout/screen-header";
@@ -7,6 +7,7 @@ import EmptyState from "@/components/ui/empty-state";
 import AddButton from "@/features/manage/components/add-button";
 import { useGoHome } from "@/hooks/use-go-home";
 import { toApiError } from "@/services/api-error";
+import { showDialog } from "@/store/dialog-store";
 import { useFinanceStore } from "@/store/finance-store";
 import { useToastStore } from "@/store/toast-store";
 import { Colors, Spacing } from "@/theme";
@@ -57,7 +58,7 @@ export default function BudgetsScreen() {
   function confirmDelete(budget: Budget) {
     const name = categoryOf(budget)?.name ?? "this category";
     setEditor(null);
-    Alert.alert(`Delete the ${name} budget?`, "Your transactions are not affected.", [
+    showDialog(`Delete the ${name} budget?`, "Your transactions are not affected.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -65,7 +66,7 @@ export default function BudgetsScreen() {
         onPress: () => {
           removeBudget(budget.id)
             .then(() => goHome(`${name} budget deleted`))
-            .catch((error) => Alert.alert("Couldn't delete budget", toApiError(error).message));
+            .catch((error) => showDialog("Couldn't delete budget", toApiError(error).message));
         },
       },
     ]);
