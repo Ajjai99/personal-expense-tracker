@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import ScreenHeader, { useGoBack } from "@/components/layout/screen-header";
 import SegmentedControl, { type SegmentOption } from "@/components/ui/segmented-control";
+import { useGoHome } from "@/hooks/use-go-home";
 import { useFinanceStore } from "@/store/finance-store";
 import { Colors, Spacing } from "@/theme";
 import type { Category } from "@/types/finance";
@@ -29,6 +30,8 @@ type Editor = { category?: Category } | null;
  * Manage Categories (from Profile, or "+ New" in Add Expense):
  * list by kind, add, edit name/icon/colour, delete (moving transactions if needed).
  *
+ * After an edit or delete the user is taken to the Dashboard with a confirmation.
+ *
  * Route params: `create=expense|income` opens the "New category" form straight
  * away, and the screen closes after saving (used from Add Expense).
  */
@@ -41,6 +44,7 @@ export default function CategoriesScreen() {
   const categories = useFinanceStore((state) => state.categories);
   const transactions = useFinanceStore((state) => state.transactions);
   const removeCategory = useFinanceStore((state) => state.removeCategory);
+  const goHome = useGoHome();
 
   const [kind, setKind] = useState<Kind>(createKind ?? "expense");
   const [editor, setEditor] = useState<Editor>(createKind ? {} : null);
@@ -51,6 +55,7 @@ export default function CategoriesScreen() {
     countUsage: (category) => countCategoryUsage(transactions, category.id),
     moveTargets: (category) => categoryMoveTargets(categories, category),
     remove: removeCategory,
+    onDeleted: (category) => goHome(`"${category.name}" deleted`),
   });
 
   function openEditor(category?: Category) {
@@ -100,6 +105,10 @@ export default function CategoriesScreen() {
           category={editor.category}
           initialKind={createKind ?? kind}
           onClose={closeEditor}
+          // Edits finish on the Dashboard; adding keeps you here (or returns to Add Expense).
+          onSaved={() => {
+            if (editor.category) goHome("Category updated");
+          }}
           onDelete={(category) => {
             setEditor(null);
             startDelete(category);

@@ -20,6 +20,8 @@ interface DeleteWithMoveOptions<T extends Deletable> {
   moveTargets: (item: T) => T[];
   /** Performs the delete (with a move target when needed). */
   remove: (id: string, moveToId?: string) => Promise<void>;
+  /** Called after a successful delete. */
+  onDeleted?: (item: T) => void;
 }
 
 /**
@@ -34,12 +36,14 @@ export function useDeleteWithMove<T extends Deletable>({
   countUsage,
   moveTargets,
   remove,
+  onDeleted,
 }: DeleteWithMoveOptions<T>) {
   const [deleting, setDeleting] = useState<T | null>(null);
 
   async function runDelete(item: T, moveTo?: T) {
     try {
       await remove(item.id, moveTo?.id);
+      onDeleted?.(item);
     } catch (error) {
       Alert.alert(`Couldn't delete ${noun}`, toApiError(error).message);
     }

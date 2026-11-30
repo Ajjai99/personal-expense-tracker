@@ -1,5 +1,5 @@
 import { Alert } from "react-native";
-import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { fireEvent, renderRouter, screen, testRouter } from "expo-router/testing-library";
 
 import { ApiError } from "@/services/api-error";
 import * as authApi from "@/services/auth-api";
@@ -31,7 +31,7 @@ const typeInto = (label: string, text: string) =>
   fireEvent.changeText(screen.getByLabelText(label), text);
 
 describe("Edit profile", () => {
-  it("renames without asking for a password and returns to Profile", async () => {
+  it("renames without asking for a password and finishes on the Dashboard", async () => {
     auth.updateProfile.mockResolvedValue({ ...testUser, name: "Ajjai PR" });
     const router = await renderRouter("src/app", { initialUrl: "/profile" });
 
@@ -43,8 +43,11 @@ describe("Edit profile", () => {
     await pressButton("Save changes");
 
     expect(auth.updateProfile).toHaveBeenCalledWith({ name: "Ajjai PR" });
-    expect(router.getPathname()).toBe("/profile");
-    expect(screen.getByText("Ajjai PR")).toBeTruthy();
+    expect(router.getPathname()).toBe("/dashboard");
+    expect(screen.getByText("Profile updated")).toBeTruthy();
+    expect(screen.getByText("Hi, Ajjai PR 👋")).toBeTruthy();
+    // The edit screen was closed, not left underneath.
+    expect(testRouter.canGoBack()).toBe(false);
   });
 
   it("asks for the current password only when the email changes", async () => {
@@ -90,7 +93,7 @@ describe("Change password", () => {
     await pressButton("Change password");
   }
 
-  it("changes the password, keeps this device signed in and returns", async () => {
+  it("changes the password, keeps this device signed in and finishes on the Dashboard", async () => {
     auth.changePassword.mockResolvedValue({
       accessToken: "access-2",
       refreshToken: "refresh-2",
@@ -104,8 +107,9 @@ describe("Change password", () => {
 
     expect(auth.changePassword).toHaveBeenCalledWith("old-password", "new-password-123");
     expect(storage.saveRefreshToken).toHaveBeenCalledWith("refresh-2");
-    expect(alertSpy).toHaveBeenCalledWith("Password changed", expect.any(String));
-    expect(router.getPathname()).toBe("/profile");
+    expect(router.getPathname()).toBe("/dashboard");
+    expect(screen.getByText("Password changed. Other devices were signed out.")).toBeTruthy();
+    expect(testRouter.canGoBack()).toBe(false);
     expect(useAuthStore.getState().status).toBe("signedIn");
   });
 

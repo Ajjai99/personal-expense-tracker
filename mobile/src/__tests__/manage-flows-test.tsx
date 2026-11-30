@@ -1,5 +1,5 @@
 import { Alert } from "react-native";
-import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, testRouter } from "expo-router/testing-library";
 
 import * as financeApi from "@/services/finance-api";
 import { useFinanceStore } from "@/store/finance-store";
@@ -75,17 +75,31 @@ describe("Accounts", () => {
     expect(api.createAccount).not.toHaveBeenCalled();
   });
 
-  it("renames an account and removes its digits", async () => {
+  it("renames an account, removes its digits and finishes on the Dashboard", async () => {
     api.updateAccount.mockResolvedValue({ id: "everyday", name: "Bank Account" });
-    await renderRouter("src/app", { initialUrl: "/accounts" });
+    const router = await renderRouter("src/app", { initialUrl: "/profile" });
 
+    await pressButton(/^Accounts/);
     await fireEvent.press(screen.getByLabelText(/^Everyday,/));
     await fireEvent.changeText(screen.getByLabelText("Account name"), "Bank Account");
     await fireEvent.changeText(screen.getByLabelText("Last 4 digits"), "");
     await pressButton("Save changes");
 
     expect(api.updateAccount).toHaveBeenCalledWith("everyday", { name: "Bank Account", mask: null });
-    expect(screen.getByLabelText("Bank Account, 0 transactions")).toBeTruthy();
+    expect(router.getPathname()).toBe("/dashboard");
+    expect(screen.getByText("Account updated")).toBeTruthy();
+    expect(testRouter.canGoBack()).toBe(false);
+  });
+
+  it("stays on the list after adding, so several can be added in a row", async () => {
+    api.createAccount.mockResolvedValue({ id: "upi", name: "UPI Wallet" });
+    const router = await renderRouter("src/app", { initialUrl: "/accounts" });
+
+    await pressButton("Add account");
+    await fireEvent.changeText(screen.getByLabelText("Account name"), "UPI Wallet");
+    await pressButton("Save account");
+
+    expect(router.getPathname()).toBe("/accounts");
   });
 
   it("deletes an unused account after confirmation", async () => {
@@ -97,6 +111,8 @@ describe("Accounts", () => {
     await pressAlertButton("Delete");
 
     expect(api.deleteAccount).toHaveBeenCalledWith("savings", undefined);
+    expect(screen.getByText('"Savings" deleted')).toBeTruthy();
+    expect(screen.getByText("Hi, Ajjai 👋")).toBeTruthy(); // on the Dashboard
   });
 
   it("asks where to move transactions before deleting a used account", async () => {
@@ -158,6 +174,25 @@ describe("Categories", () => {
     await pressAlertButton("Move and delete");
 
     expect(api.deleteCategory).toHaveBeenCalledWith("groceries", "dining");
+    expect(screen.getByText('"Groceries" deleted')).toBeTruthy();
+  });
+
+  it("finishes on the Dashboard after editing a category", async () => {
+    api.updateCategory.mockImplementation(async (id, changes) => ({
+      ...testCategories.find((c) => c.id === id)!,
+      ...changes,
+    }));
+    const router = await renderRouter("src/app", { initialUrl: "/profile" });
+
+    await pressButton(/^Categories/);
+    await fireEvent.press(screen.getByLabelText(/^Dining,/));
+    await fireEvent.changeText(screen.getByLabelText("Category name"), "Eating out");
+    await pressButton("Save changes");
+
+    expect(api.updateCategory).toHaveBeenCalledWith("dining", expect.objectContaining({ name: "Eating out" }));
+    expect(router.getPathname()).toBe("/dashboard");
+    expect(screen.getByText("Category updated")).toBeTruthy();
+    expect(testRouter.canGoBack()).toBe(false);
   });
 
   it("can be created from Add Expense with '+ New' and returns there", async () => {
