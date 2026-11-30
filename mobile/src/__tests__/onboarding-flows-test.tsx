@@ -146,6 +146,88 @@ describe("Welcome setup", () => {
   });
 });
 
+describe("Welcome setup: moving back and forth", () => {
+  const limitOf = (name: string) =>
+    screen.getByLabelText(`${name} monthly limit in rupees`).props.value;
+  const isTicked = (name: string) =>
+    screen.getByRole("checkbox", { name: `Budget for ${name}` }).props.accessibilityState.checked;
+
+  it("has no Back on the first step", async () => {
+    await renderRouter("src/app", { initialUrl: "/onboarding" });
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  });
+
+  it("goes back to the income step with the income still filled in", async () => {
+    await renderRouter("src/app", { initialUrl: "/onboarding" });
+    await typeInto("Monthly income in rupees", "50,000");
+    await pressButton("Continue");
+    expect(screen.getByText("Step 2 of 3")).toBeTruthy();
+
+    await pressButton("Back");
+
+    expect(screen.getByText("Step 1 of 3")).toBeTruthy();
+    expect(screen.getByLabelText("Monthly income in rupees").props.value).toBe("50,000");
+  });
+
+  it("keeps budget edits when returning with the same income", async () => {
+    await renderRouter("src/app", { initialUrl: "/onboarding" });
+    await typeInto("Monthly income in rupees", "50000");
+    await pressButton("Continue");
+    await typeInto("Groceries monthly limit in rupees", "7000");
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Budget for Health" })); // untick
+
+    await pressButton("Back");
+    await pressButton("Continue");
+
+    expect(limitOf("Groceries")).toBe("7000");
+    expect(isTicked("Health")).toBe(false);
+  });
+
+  it("refreshes untouched suggestions when the income changes, keeping edited rows", async () => {
+    await renderRouter("src/app", { initialUrl: "/onboarding" });
+    await typeInto("Monthly income in rupees", "50000");
+    await pressButton("Continue");
+    await typeInto("Groceries monthly limit in rupees", "7000");
+
+    await pressButton("Back");
+    await typeInto("Monthly income in rupees", "100000");
+    await pressButton("Continue");
+
+    expect(limitOf("Groceries")).toBe("7000"); // the user's value
+    expect(limitOf("Dining")).toBe("8000"); // 8% of the new ₹1,00,000
+  });
+
+  it("restores the budget rows after skipping the step and coming back", async () => {
+    await renderRouter("src/app", { initialUrl: "/onboarding" });
+    await typeInto("Monthly income in rupees", "50000");
+    await pressButton("Continue");
+    await pressButton("Skip this step");
+    expect(screen.getByText("Step 3 of 3")).toBeTruthy();
+
+    await pressButton("Back");
+    expect(isTicked("Groceries")).toBe(true);
+    expect(limitOf("Groceries")).toBe("5000");
+
+    // Continuing this time does create the budgets.
+    await pressButton("Continue");
+    await pressButton("Finish");
+    expect(finance.createBudget).toHaveBeenCalledWith("groceries", 500_000);
+  });
+
+  it("doesn't create budgets that were skipped", async () => {
+    await renderRouter("src/app", { initialUrl: "/onboarding" });
+    await typeInto("Monthly income in rupees", "50000");
+    await pressButton("Continue");
+    await pressButton("Skip this step");
+    await pressButton("Finish");
+
+    expect(finance.createBudget).not.toHaveBeenCalled();
+    expect(auth.updateProfile).toHaveBeenCalledWith(
+      expect.objectContaining({ onboardingCompleted: true, monthlyIncome: 5_000_000 }),
+    );
+  });
+});
+
 describe("Dashboard 'Get started' card", () => {
   it("shows next steps while there are no transactions", async () => {
     signInWithData([]);
