@@ -1,7 +1,8 @@
 import { fireEvent, renderRouter, screen, within } from "expo-router/testing-library";
 
+import { useAuthStore } from "@/store/auth-store";
 import { getDialog, pressDialogButton, queryDialog } from "@/test-utils/dialog";
-import { makeTransaction, signInWithData } from "@/test-utils/fixtures";
+import { makeTransaction, signInWithData, testUser } from "@/test-utils/fixtures";
 
 /** Integration tests for the Home tab and the screens it links to. */
 
@@ -19,11 +20,10 @@ beforeEach(() => {
   signInWithData([
     makeTransaction({ id: "coffee", amount: 45000, date: thisMonth(2) }),
     makeTransaction({
-      id: "salary",
-      type: "income",
-      amount: 5_000_000,
-      categoryId: "salary",
-      merchant: "Salary",
+      id: "veg",
+      amount: 500_000,
+      categoryId: "groceries",
+      merchant: "Vegetables",
       date: thisMonth(1),
     }),
   ]);
@@ -31,23 +31,33 @@ beforeEach(() => {
 
 
 describe("Dashboard", () => {
-  it("greets the signed-in user and shows this month's totals", async () => {
+  it("greets the signed-in user and shows what was spent this month", async () => {
     await renderRouter("src/app", { initialUrl: "/dashboard" });
 
     expect(screen.getByText("Hi, Ajjai 👋")).toBeTruthy();
-    expect(screen.getByLabelText("Income: ₹50,000")).toBeTruthy();
-    expect(screen.getByLabelText("Expenses: ₹450")).toBeTruthy();
-    expect(screen.getByLabelText("Net: ₹49,550")).toBeTruthy();
+    expect(screen.getByText(/^SPENT · /)).toBeTruthy();
+    expect(screen.getAllByText("₹5,450").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/income/i)).toBeNull();
     expect(screen.getByLabelText("Budget status: 1 of 1 budgets on track")).toBeTruthy();
   });
 
-  it("shows a negative Net (not a second expense) when spending exceeds income", async () => {
-    signInWithData([makeTransaction({ id: "movie", merchant: "Movie", amount: 55000, date: thisMonth(2) })]);
-    await renderRouter("src/app", { initialUrl: "/dashboard" });
+  it("offers to set a monthly limit when none is set", async () => {
+    const router = await renderRouter("src/app", { initialUrl: "/dashboard" });
 
-    expect(screen.getByLabelText("Income: ₹0")).toBeTruthy();
-    expect(screen.getByLabelText("Expenses: ₹550")).toBeTruthy();
-    expect(screen.getByLabelText("Net: -₹550")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Set a monthly spending limit" }));
+    expect(router.getPathname()).toBe("/edit-profile");
+  });
+
+  it("shows how much of the monthly limit is left, or how far over it is", async () => {
+    useAuthStore.setState({ user: { ...testUser, monthlyLimit: 1_000_000 } });
+    await renderRouter("src/app", { initialUrl: "/dashboard" });
+    expect(screen.getByLabelText("Left of ₹10,000 this month: ₹4,550")).toBeTruthy();
+  });
+
+  it("shows the amount over the limit once it is exceeded", async () => {
+    useAuthStore.setState({ user: { ...testUser, monthlyLimit: 500_000 } });
+    await renderRouter("src/app", { initialUrl: "/dashboard" });
+    expect(screen.getByLabelText("Over your ₹5,000 limit: ₹450")).toBeTruthy();
   });
 
   it("charts spending, with a caption saying what each point covers", async () => {

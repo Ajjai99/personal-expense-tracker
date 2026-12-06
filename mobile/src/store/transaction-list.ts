@@ -4,19 +4,10 @@ import { paiseToRupees } from "@/utils/money";
 
 /** Pure helpers for transaction lists (Activity screen, future recent-activity widgets). */
 
-export type TransactionFilter = "all" | "expense" | "income" | "recurring";
+export type TransactionFilter = "all" | "recurring";
 
 export function matchesFilter(transaction: Transaction, filter: TransactionFilter): boolean {
-  switch (filter) {
-    case "all":
-      return true;
-    case "expense":
-      return transaction.type === "expense";
-    case "income":
-      return transaction.type === "income";
-    case "recurring":
-      return transaction.isRecurring;
-  }
+  return filter === "all" || transaction.isRecurring;
 }
 
 /**
@@ -53,22 +44,15 @@ export function filterTransactions(
   return transactions.filter(
     (tx) =>
       matchesFilter(tx, options.filter) &&
-      matchesSearch(tx, options.query, tx.categoryId && categoryNames.get(tx.categoryId)),
+      matchesSearch(tx, options.query, categoryNames.get(tx.categoryId)),
   );
-}
-
-/** Signed effect on the user's money: income positive, expense negative, transfer zero. */
-export function signedAmount(transaction: Transaction): Paise {
-  if (transaction.type === "income") return transaction.amount;
-  if (transaction.type === "expense") return -transaction.amount;
-  return 0;
 }
 
 export interface DaySection {
   /** Start-of-day timestamp, unique per section. */
   key: string;
   title: string;
-  /** Net of the day's income and expenses (transfers excluded). */
+  /** Total spent that day. */
   total: Paise;
   data: Transaction[];
 }
@@ -88,7 +72,7 @@ export function groupByDay(transactions: Transaction[], now: Date): DaySection[]
     }
 
     current.data.push(tx);
-    current.total += signedAmount(tx);
+    current.total += tx.amount;
   }
 
   return sections;

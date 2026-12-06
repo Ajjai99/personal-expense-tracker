@@ -12,12 +12,7 @@ import { makeTransaction, testAccounts, testCategories } from "@/test-utils/fixt
 const transactions = [
   makeTransaction({ categoryId: "dining", accountId: "everyday" }),
   makeTransaction({ categoryId: "dining", accountId: "cash" }),
-  makeTransaction({
-    type: "transfer",
-    categoryId: undefined,
-    accountId: "everyday",
-    toAccountId: "savings",
-  }),
+  makeTransaction({ categoryId: "groceries", accountId: "everyday" }),
 ];
 
 describe("usage counts", () => {
@@ -26,9 +21,9 @@ describe("usage counts", () => {
     expect(countCategoryUsage(transactions, "health")).toBe(0);
   });
 
-  it("counts both sides of transfers for accounts", () => {
+  it("counts transactions paid from each account", () => {
     expect(countAccountUsage(transactions, "everyday")).toBe(2);
-    expect(countAccountUsage(transactions, "savings")).toBe(1);
+    expect(countAccountUsage(transactions, "savings")).toBe(0);
     expect(countAccountUsage(transactions, "cash")).toBe(1);
   });
 
@@ -39,7 +34,7 @@ describe("usage counts", () => {
 });
 
 describe("move targets", () => {
-  it("offers only other categories of the same kind", () => {
+  it("offers every other category", () => {
     const dining = testCategories.find((c) => c.id === "dining")!;
     const targets = categoryMoveTargets(testCategories, dining).map((c) => c.id);
     expect(targets).toEqual(["groceries", "health"]);

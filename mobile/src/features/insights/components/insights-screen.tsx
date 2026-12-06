@@ -6,6 +6,7 @@ import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import EmptyState from "@/components/ui/empty-state";
 import { useAuthStore } from "@/store/auth-store";
 import { useFinanceStore } from "@/store/finance-store";
+import { getMonthlyLimitProgress } from "@/store/selectors";
 import { Colors, FontSize, Spacing } from "@/theme";
 import { formatFullDate } from "@/utils/date";
 import { formatMoney } from "@/utils/format";
@@ -17,7 +18,6 @@ import {
   hasRecentSpending,
   monthlyTrend,
   recurringPayments,
-  savingsRate,
   spendingPace,
   topCategories,
   topMerchants,
@@ -34,7 +34,7 @@ function signedMoney(paise: number): string {
 
 /**
  * Insights tab: how this month compares with last month, where the money
- * goes, the month-end forecast, savings rate, recurring payments and a
+ * goes, the month-end forecast, the monthly limit, recurring payments and a
  * six-month trend. Everything is calculated on the device from the user's
  * own transactions (see insights-logic.ts).
  */
@@ -45,7 +45,7 @@ export default function InsightsScreen() {
   const error = useFinanceStore((state) => state.error);
   const isRefreshing = useFinanceStore((state) => state.isRefreshing);
   const load = useFinanceStore((state) => state.load);
-  const expectedIncome = useAuthStore((state) => state.user?.monthlyIncome ?? null);
+  const monthlyLimit = useAuthStore((state) => state.user?.monthlyLimit ?? null);
   // Reference time for "this month", fixed while the tab is open.
   const [now] = useState(() => new Date());
 
@@ -75,7 +75,7 @@ export default function InsightsScreen() {
   const changes = biggestCategoryChanges(transactions, categories, now);
   const pace = spendingPace(transactions, now);
   const weekday = busiestWeekday(transactions, now);
-  const savings = savingsRate(transactions, now, expectedIncome);
+  const limit = getMonthlyLimitProgress(monthlyLimit, transactions, now);
   const categoriesTop = topCategories(transactions, categories, now);
   const merchantsTop = topMerchants(transactions, now);
   const recurring = recurringPayments(transactions, categories, now);
@@ -144,20 +144,21 @@ export default function InsightsScreen() {
           )}
         </InsightCard>
 
-        {savings && (
-          <InsightCard icon="leaf-outline" color={Colors.success} title="Savings rate">
+        {limit && (
+          <InsightCard icon="flag-outline" color={Colors.success} title="Monthly limit">
             <BigNumber
-              value={`${Math.round(savings.rate * 100)}%`}
-              color={savings.rate >= 0 ? Colors.success : Colors.danger}
+              value={formatMoney(Math.abs(limit.remaining))}
+              color={limit.remaining >= 0 ? Colors.success : Colors.danger}
               caption={
-                savings.rate >= 0
-                  ? "of this month's income kept so far"
-                  : "spent more than this month's income"
+                limit.remaining >= 0
+                  ? `left of your ${formatMoney(limit.limit)} limit`
+                  : `over your ${formatMoney(limit.limit)} limit`
               }
             />
             <Text style={styles.statement}>
-              {formatMoney(savings.income)} income − {formatMoney(savings.spent)} spent
-              {savings.usesExpectedIncome ? " (using the monthly income from your profile)" : ""}.
+              {pace.projected <= limit.limit
+                ? "At your current pace you'll finish the month within your limit."
+                : `At your current pace you'll go about ${formatMoney(pace.projected - limit.limit)} over.`}
             </Text>
           </InsightCard>
         )}

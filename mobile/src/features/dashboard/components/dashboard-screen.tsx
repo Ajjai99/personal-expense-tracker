@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Card from "@/components/ui/card";
@@ -12,7 +13,6 @@ import { useFinanceStore } from "@/store/finance-store";
 import type { Period } from "@/store/selectors";
 import { Colors, FontSize, Spacing } from "@/theme";
 import { formatMoney } from "@/utils/format";
-import { shareOf } from "@/utils/percent";
 
 import { useDashboardData } from "../use-dashboard-data";
 import BudgetStatusCard from "./budget-status-card";
@@ -30,8 +30,8 @@ const PERIOD_OPTIONS: SegmentOption<Period>[] = [
 ];
 
 /**
- * Home tab: net cash flow chart, income/expense/savings tiles, spending
- * breakdown and budget status for the selected period.
+ * Home tab: total spent with a chart, the monthly limit, spending breakdown
+ * and budget status for the selected period.
  *
  * All numbers come from `useDashboardData`; this component only lays them out.
  */
@@ -48,7 +48,6 @@ export default function DashboardScreen() {
   const [selectedPoint, setSelectedPoint] = useState<number | null>(null);
 
   const data = useDashboardData(period);
-  const { income, expenses, net } = data.totals;
 
   // First load in progress, or it failed with nothing to show yet.
   if (status === "idle" || status === "loading" || status === "error") {
@@ -91,14 +90,14 @@ export default function DashboardScreen() {
         {/* New accounts: point to the first useful actions instead of a page of zeros. */}
         {!hasTransactions && <GettingStartedCard hasBudgets={data.budgets.total > 0} />}
 
-        {/* Net cash flow headline + trend, then a chart of spending over the period */}
+        {/* Total spent headline + trend, then a chart of spending over the period */}
         <View style={styles.cashFlowSection}>
-          <Text style={styles.eyebrow}>NET CASH FLOW · {data.title}</Text>
+          <Text style={styles.eyebrow}>SPENT · {data.title}</Text>
 
           <View style={styles.amountRow}>
-            <Text style={styles.netAmount}>{formatMoney(net)}</Text>
-            {data.netChange !== null && (
-              <TrendBadge change={data.netChange} comparisonLabel={data.comparisonLabel} />
+            <Text style={styles.netAmount}>{formatMoney(data.spent)}</Text>
+            {data.spentChange !== null && (
+              <TrendBadge change={data.spentChange} comparisonLabel={data.comparisonLabel} />
             )}
           </View>
 
@@ -118,34 +117,33 @@ export default function DashboardScreen() {
           style={styles.periodSelector}
         />
 
-        {/*
-          Income and Expenses bars show each one's share of all money moved.
-          Net = income − expenses: green when you kept money, red when you overspent;
-          its bar shows how much of income was kept.
-        */}
+        {/* This month against the overall limit, or a nudge to set one. */}
         <View style={styles.summaryRow}>
-          <SummaryCard
-            title="Income"
-            amount={income}
-            icon="arrow-down-circle-outline"
-            color={Colors.success}
-            progress={shareOf(income, income + expenses)}
-          />
-          <SummaryCard
-            title="Expenses"
-            amount={expenses}
-            icon="arrow-up-circle-outline"
-            color={Colors.danger}
-            progress={shareOf(expenses, income + expenses)}
-          />
-          <SummaryCard
-            title="Net"
-            amount={net}
-            icon="wallet-outline"
-            color={net < 0 ? Colors.danger : Colors.success}
-            progress={shareOf(net, income)}
-            tintAmount
-          />
+          {data.monthlyLimit ? (
+            <SummaryCard
+              title={
+                data.monthlyLimit.remaining >= 0
+                  ? `Left of ${formatMoney(data.monthlyLimit.limit)} this month`
+                  : `Over your ${formatMoney(data.monthlyLimit.limit)} limit`
+              }
+              amount={Math.abs(data.monthlyLimit.remaining)}
+              icon="flag-outline"
+              color={data.monthlyLimit.remaining >= 0 ? Colors.success : Colors.danger}
+              progress={data.monthlyLimit.ratio * 100}
+              tintAmount
+            />
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Set a monthly spending limit"
+              onPress={() => router.push("/edit-profile")}
+              style={({ pressed }) => [styles.limitPrompt, pressed && styles.pressed]}
+            >
+              <Ionicons name="flag-outline" size={18} color={Colors.primaryLight} />
+              <Text style={styles.limitPromptText}>Set a monthly spending limit</Text>
+              <Ionicons name="chevron-forward" size={16} color={Colors.icon} />
+            </Pressable>
+          )}
         </View>
 
         <Text style={styles.sectionTitle} accessibilityRole="header">
@@ -205,6 +203,26 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 7,
     marginBottom: Spacing.lg,
+  },
+  limitPrompt: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  pressed: {
+    backgroundColor: Colors.surfaceElevated,
+  },
+  limitPromptText: {
+    flex: 1,
+    color: Colors.text,
+    fontSize: FontSize.md,
+    fontWeight: "600",
   },
   sectionTitle: {
     color: Colors.text,

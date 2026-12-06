@@ -128,23 +128,22 @@ async def test_profile_endpoints_require_login(client: AsyncClient):
     ).status_code == 401
 
 
-# --- Welcome setup (income, payday, onboarding flag) ---------------------------
+# --- Welcome setup (monthly spending limit, onboarding flag) -------------------
 
 
 async def test_new_users_start_with_onboarding_pending(client: AsyncClient, auth: dict):
     assert auth["user"]["onboardingCompleted"] is False
-    assert auth["user"]["monthlyIncome"] is None
-    assert auth["user"]["payday"] is None
+    assert auth["user"]["monthlyLimit"] is None
+    assert "monthlyIncome" not in auth["user"]
 
 
-async def test_save_income_payday_and_finish_onboarding(client: AsyncClient, auth: dict):
+async def test_save_monthly_limit_and_finish_onboarding(client: AsyncClient, auth: dict):
     response = await update_me(
-        client, auth, {"monthlyIncome": 5_000_000, "payday": 1, "onboardingCompleted": True}
+        client, auth, {"monthlyLimit": 3_000_000, "onboardingCompleted": True}
     )
     assert response.status_code == 200
     body = response.json()
-    assert body["monthlyIncome"] == 5_000_000
-    assert body["payday"] == 1
+    assert body["monthlyLimit"] == 3_000_000
     assert body["onboardingCompleted"] is True
 
     # It sticks: logging in again (e.g. a new phone) doesn't show the setup again.
@@ -152,28 +151,28 @@ async def test_save_income_payday_and_finish_onboarding(client: AsyncClient, aut
     assert again.json()["user"]["onboardingCompleted"] is True
 
 
-async def test_skipping_marks_onboarding_done_without_income(client: AsyncClient, auth: dict):
+async def test_skipping_marks_onboarding_done_without_a_limit(client: AsyncClient, auth: dict):
     body = (await update_me(client, auth, {"onboardingCompleted": True})).json()
     assert body["onboardingCompleted"] is True
-    assert body["monthlyIncome"] is None
+    assert body["monthlyLimit"] is None
 
 
-async def test_income_can_be_cleared_and_untouched_fields_stay(client: AsyncClient, auth: dict):
-    await update_me(client, auth, {"monthlyIncome": 5_000_000, "payday": 25})
+async def test_limit_can_be_cleared_and_untouched_fields_stay(client: AsyncClient, auth: dict):
+    await update_me(client, auth, {"monthlyLimit": 3_000_000})
 
     renamed = (await update_me(client, auth, {"name": "A"})).json()
-    assert (renamed["monthlyIncome"], renamed["payday"]) == (5_000_000, 25)
+    assert renamed["monthlyLimit"] == 3_000_000
 
-    cleared = (await update_me(client, auth, {"monthlyIncome": None, "payday": None})).json()
-    assert (cleared["monthlyIncome"], cleared["payday"]) == (None, None)
+    cleared = (await update_me(client, auth, {"monthlyLimit": None})).json()
+    assert cleared["monthlyLimit"] is None
 
 
-async def test_income_and_payday_are_validated(client: AsyncClient, auth: dict):
+async def test_monthly_limit_is_validated(client: AsyncClient, auth: dict):
     for body in (
-        {"monthlyIncome": 0},
-        {"monthlyIncome": -5},
-        {"payday": 0},
-        {"payday": 32},
+        {"monthlyLimit": 0},
+        {"monthlyLimit": -5},
+        {"monthlyLimit": 12.5},
+        {"monthlyIncome": 5_000_000},  # removed field: unknown fields are rejected
         {"onboardingCompleted": False},
     ):
         assert (await update_me(client, auth, body)).status_code == 422, body

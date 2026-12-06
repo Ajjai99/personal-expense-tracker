@@ -14,12 +14,10 @@ const get = jest.mocked(api.get);
 
 const apiTransaction = {
   id: "t1",
-  type: "transfer" as const,
   amount: 3_000_000,
-  categoryId: null,
+  categoryId: "housing",
   accountId: "everyday",
-  toAccountId: "savings",
-  merchant: "Transfer to Savings",
+  merchant: "Rent",
   note: null,
   date: "2026-11-02T09:00:00Z",
   isRecurring: true,
@@ -30,7 +28,6 @@ beforeEach(() => get.mockReset());
 it("turns the API's nulls into undefined so app types stay unchanged", () => {
   expect(fromApiTransaction(apiTransaction)).toEqual({
     ...apiTransaction,
-    categoryId: undefined,
     note: undefined,
     date: "2026-11-02T09:00:00.000Z",
   });

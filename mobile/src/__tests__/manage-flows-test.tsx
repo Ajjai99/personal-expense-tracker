@@ -123,21 +123,19 @@ describe("Accounts", () => {
 });
 
 describe("Categories", () => {
-  it("shows expense and income categories on separate tabs", async () => {
+  it("lists every category in one list, with no income tab", async () => {
     await renderRouter("src/app", { initialUrl: "/categories" });
 
     expect(screen.getByLabelText("Groceries, 1 transaction")).toBeTruthy();
-    expect(screen.queryByLabelText(/^Salary,/)).toBeNull();
-
-    await fireEvent.press(screen.getByRole("tab", { name: "Income" }));
-    expect(screen.getByLabelText("Salary, 0 transactions")).toBeTruthy();
+    expect(screen.getByLabelText("Health, 0 transactions")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Income" })).toBeNull();
   });
 
   it("creates a category with the chosen icon and colour", async () => {
     api.createCategory.mockImplementation(async (input) => ({ id: "pets", ...input }));
     await renderRouter("src/app", { initialUrl: "/categories" });
 
-    await pressButton("Add expense category");
+    await pressButton("Add category");
     await fireEvent.changeText(screen.getByLabelText("Category name"), "Pets");
     await pressButton("Icon paw");
     await pressButton("Colour #F472B6");
@@ -147,21 +145,20 @@ describe("Categories", () => {
       name: "Pets",
       icon: "paw-outline",
       color: "#F472B6",
-      kind: "expense",
     });
     expect(screen.getByLabelText("Pets, 0 transactions")).toBeTruthy();
   });
 
-  it("moves a used category's transactions to a category of the same kind", async () => {
+  it("moves a used category's transactions to another category", async () => {
     api.deleteCategory.mockResolvedValue();
     await renderRouter("src/app", { initialUrl: "/categories" });
 
     await fireEvent.press(screen.getByLabelText(/^Groceries,/));
     await pressButton("Delete category");
 
-    // Only expense categories (not income ones, not itself) are offered.
+    // Every other category is offered, but not itself.
     expect(screen.getByRole("button", { name: "Dining" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Salary" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Health" })).toBeTruthy();
     await pressButton("Dining");
     await pressDialogButton("Move and delete");
 
@@ -192,18 +189,15 @@ describe("Categories", () => {
     const router = await renderRouter("src/app", { initialUrl: "/dashboard" });
 
     await fireEvent.press(screen.getByLabelText("Add transaction"));
-    await fireEvent.press(screen.getByRole("tab", { name: "Income" }));
     await pressButton("New");
     expect(router.getPathname()).toBe("/categories");
 
-    await fireEvent.changeText(screen.getByLabelText("Category name"), "Rent received");
+    await fireEvent.changeText(screen.getByLabelText("Category name"), "Rent");
     await pressButton("Save category");
 
-    expect(api.createCategory).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "Rent received", kind: "income" }),
-    );
+    expect(api.createCategory).toHaveBeenCalledWith(expect.objectContaining({ name: "Rent" }));
     expect(router.getPathname()).toBe("/add-expense");
-    expect(screen.getByRole("button", { name: "Rent received" })).toBeTruthy();
-    expect(useFinanceStore.getState().categories.at(-1)?.name).toBe("Rent received");
+    expect(screen.getByRole("button", { name: "Rent" })).toBeTruthy();
+    expect(useFinanceStore.getState().categories.at(-1)?.name).toBe("Rent");
   });
 });

@@ -34,15 +34,14 @@ export function countCategoryUsage(transactions: Transaction[], categoryId: stri
   return transactions.filter((tx) => tx.categoryId === categoryId).length;
 }
 
-/** How many transactions use this account, as source or as transfer destination. */
+/** How many transactions were paid from this account. */
 export function countAccountUsage(transactions: Transaction[], accountId: string): number {
-  return transactions.filter((tx) => tx.accountId === accountId || tx.toAccountId === accountId)
-    .length;
+  return transactions.filter((tx) => tx.accountId === accountId).length;
 }
 
-/** Categories that can take over a deleted category's transactions (same kind, not itself). */
+/** Categories that can take over a deleted category's transactions (any other category). */
 export function categoryMoveTargets(categories: Category[], deleting: Category): Category[] {
-  return categories.filter((c) => c.kind === deleting.kind && c.id !== deleting.id);
+  return categories.filter((c) => c.id !== deleting.id);
 }
 
 /** Accounts that can take over a deleted account's transactions (any other account). */

@@ -33,8 +33,7 @@ beforeEach(() => {
     ...coffee,
     ...(changes as object),
     id,
-    categoryId: changes.categoryId ?? undefined,
-    toAccountId: changes.toAccountId ?? undefined,
+    categoryId: changes.categoryId ?? coffee.categoryId,
     note: changes.note ?? undefined,
   }));
   api.deleteTransaction.mockResolvedValue();
@@ -76,11 +75,9 @@ it("saves amount, category and recurring changes, then returns to Activity", asy
   await pressButton("Save changes");
 
   expect(api.updateTransaction).toHaveBeenCalledWith("t-coffee", {
-    type: "expense",
     amount: 60_000,
     categoryId: "groceries",
     accountId: "everyday",
-    toAccountId: null,
     merchant: "Morning coffee",
     note: null,
     // Same day → the original timestamp is kept exactly.
@@ -88,9 +85,9 @@ it("saves amount, category and recurring changes, then returns to Activity", asy
     isRecurring: true,
   });
   expect(router.getPathname()).toBe("/activity");
-  expect(screen.getByText("Transaction updated")).toBeTruthy();
+  expect(screen.getByText("Expense updated")).toBeTruthy();
   // The row now reads: new category, new amount, and the recurring badge.
-  expect(screen.getByLabelText(/^Morning coffee, Groceries · .+, -₹600, recurring$/)).toBeTruthy();
+  expect(screen.getByLabelText(/^Morning coffee, Groceries · .+, ₹600, recurring$/)).toBeTruthy();
 });
 
 it("moves a transaction to an earlier date with the calendar, keeping its time", async () => {
@@ -114,12 +111,12 @@ it("moves a transaction to an earlier date with the calendar, keeping its time",
 it("deletes from the edit screen after confirmation and returns to Activity", async () => {
   const router = await openCoffeeFromActivity();
 
-  await pressButton("Delete transaction");
+  await pressButton("Delete expense");
   await pressDialogButton("Delete");
 
   expect(api.deleteTransaction).toHaveBeenCalledWith("t-coffee");
   expect(router.getPathname()).toBe("/activity");
-  expect(screen.getByText("Transaction deleted")).toBeTruthy();
+  expect(screen.getByText("Expense deleted")).toBeTruthy();
   expect(screen.queryByLabelText(/^Morning coffee,/)).toBeNull();
 });
 

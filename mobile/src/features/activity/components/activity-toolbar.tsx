@@ -8,8 +8,6 @@ import { Colors, Spacing } from "@/theme";
 
 const FILTER_OPTIONS: { label: string; value: TransactionFilter }[] = [
   { label: "All", value: "all" },
-  { label: "Expenses", value: "expense" },
-  { label: "Income", value: "income" },
   { label: "Recurring", value: "recurring" },
 ];
 

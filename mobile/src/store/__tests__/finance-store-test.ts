@@ -111,11 +111,11 @@ describe("categories and accounts", () => {
   });
 
   it("adds and edits a category in place", async () => {
-    const pets = { id: "pets", name: "Pets", icon: "paw-outline" as const, color: "#FF8800", kind: "expense" as const };
+    const pets = { id: "pets", name: "Pets", icon: "paw-outline" as const, color: "#FF8800" };
     api.createCategory.mockResolvedValue(pets);
     api.updateCategory.mockResolvedValue({ ...pets, name: "Pet care" });
 
-    await useFinanceStore.getState().addCategory({ name: "Pets", icon: "paw-outline", color: "#FF8800", kind: "expense" });
+    await useFinanceStore.getState().addCategory({ name: "Pets", icon: "paw-outline", color: "#FF8800" });
     await useFinanceStore.getState().editCategory("pets", { name: "Pet care" });
 
     const names = useFinanceStore.getState().categories.map((c) => c.name);

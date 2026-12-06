@@ -96,7 +96,7 @@ export default function ProfileScreen() {
             icon="pricetags-outline"
             color={Colors.teal}
             title="Categories"
-            subtitle="Expense and income categories"
+            subtitle="What you spend on"
             onPress={() => router.push("/categories")}
           />
         </Section>

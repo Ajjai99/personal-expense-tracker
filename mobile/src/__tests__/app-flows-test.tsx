@@ -22,11 +22,10 @@ beforeEach(() => {
   signInWithData([
     makeTransaction({ id: "t-coffee", merchant: "Starbucks Coffee" }),
     makeTransaction({
-      id: "t-salary",
-      type: "income",
+      id: "t-rent",
       amount: 5_000_000,
-      categoryId: "salary",
-      merchant: "Salary",
+      categoryId: "groceries",
+      merchant: "Rent",
       isRecurring: true,
       date: new Date(Date.now() - 3 * 86_400_000).toISOString(),
     }),
@@ -66,7 +65,6 @@ describe("Add expense flow", () => {
     expect(router.getPathname()).toBe("/dashboard");
     expect(api.createTransaction).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: "expense",
         amount: 45000,
         categoryId: "dining",
         accountId: "everyday",
@@ -113,40 +111,20 @@ describe("Add expense flow", () => {
     expect(latestTransaction()).toMatchObject({ amount: 1250, merchant: "Groceries" });
   });
 
-  it("records income with an income category", async () => {
+  it("only records expenses: there is no income or transfer option", async () => {
     await renderRouter("src/app", { initialUrl: "/add-expense" });
 
-    await fireEvent.press(screen.getByRole("tab", { name: "Income" }));
-    expect(screen.queryByRole("button", { name: "Dining" })).toBeNull();
-
-    await typeAmount("30000");
-    await pressButton("Freelance");
-    await pressButton("Add Income");
-
-    expect(latestTransaction()).toMatchObject({
-      type: "income",
-      amount: 3_000_000,
-      categoryId: "freelance",
-    });
-  });
-
-  it("records a transfer between accounts without a category", async () => {
-    await renderRouter("src/app", { initialUrl: "/add-expense" });
-
-    await fireEvent.press(screen.getByRole("tab", { name: "Transfer" }));
-    expect(screen.queryByText("Category")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Income" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Transfer" })).toBeNull();
 
     await typeAmount("2500");
-    await pressButton("Add Transfer");
+    await pressButton("Health");
+    await pressButton("Add Expense");
 
-    expect(latestTransaction()).toMatchObject({
-      type: "transfer",
-      amount: 250000,
-      accountId: "everyday",
-      toAccountId: "savings",
-      categoryId: undefined,
-      merchant: "Transfer to Savings",
-    });
+    const saved = latestTransaction();
+    expect(saved).toMatchObject({ amount: 250000, categoryId: "health", accountId: "everyday" });
+    expect(saved).not.toHaveProperty("type");
+    expect(saved).not.toHaveProperty("toAccountId");
   });
 });
 
@@ -156,21 +134,22 @@ describe("Activity screen", () => {
 
     expect(screen.getByText("Today")).toBeTruthy();
     expect(screen.getByText("Starbucks Coffee")).toBeTruthy();
-    expect(screen.getByText("Salary")).toBeTruthy();
-    expect(screen.getAllByText("+₹50,000").length).toBeGreaterThan(0);
+    expect(screen.getByText("Rent")).toBeTruthy();
+    // Amounts are spending, shown without a sign.
+    expect(screen.getAllByText("₹50,000").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Income" })).toBeNull();
 
     const search = screen.getByPlaceholderText("Search merchants, notes, amounts");
     await fireEvent.changeText(search, "starbucks");
-    expect(screen.queryByText("Salary")).toBeNull();
+    expect(screen.queryByText("Rent")).toBeNull();
     expect(screen.getByText("Starbucks Coffee")).toBeTruthy();
 
     await press("Clear search");
-    await pressButton("Income");
+    await pressButton("Recurring");
     expect(screen.queryByText("Starbucks Coffee")).toBeNull();
-    expect(screen.getByText("Salary")).toBeTruthy();
+    expect(screen.getByText("Rent")).toBeTruthy();
 
-    await pressButton("Expenses");
-    expect(screen.queryByText("Salary")).toBeNull();
+    await pressButton("All");
     expect(screen.getByText("Starbucks Coffee")).toBeTruthy();
   });
 
@@ -194,7 +173,7 @@ describe("Activity screen", () => {
     await pressButton("Add Expense");
 
     expect(screen.getByText("Pharmacy")).toBeTruthy();
-    expect(screen.getByText("-₹99")).toBeTruthy();
+    expect(screen.getAllByText("₹99").length).toBeGreaterThan(0);
   });
 
   it("shows a retry screen when the first load fails", async () => {

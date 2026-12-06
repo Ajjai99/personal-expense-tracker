@@ -26,7 +26,7 @@ import { Colors, FontSize, Radius, Spacing } from "@/theme";
 /** What disappears, spelled out so nobody deletes their account by surprise. */
 const WHAT_IS_DELETED = [
   "Your profile, email and password",
-  "All transactions: expenses, income and transfers",
+  "All your expenses",
   "Your accounts, categories and budgets",
   "Your login on every device",
 ];

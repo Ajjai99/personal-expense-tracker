@@ -1,6 +1,6 @@
 # Personal Expense Tracker
 
-Track spending, income and budgets from your phone.
+Track your spending by category, with budgets and a monthly limit, from your phone.
 
 ## Repository layout
 

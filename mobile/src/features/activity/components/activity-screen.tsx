@@ -29,7 +29,6 @@ export default function ActivityScreen() {
   const router = useRouter();
   const transactions = useFinanceStore((state) => state.transactions);
   const categories = useFinanceStore((state) => state.categories);
-  const accounts = useFinanceStore((state) => state.accounts);
   const deleteTransaction = useFinanceStore((state) => state.deleteTransaction);
   const status = useFinanceStore((state) => state.status);
   const error = useFinanceStore((state) => state.error);
@@ -41,9 +40,8 @@ export default function ActivityScreen() {
   // Reference time for "Today" / "Yesterday" labels, fixed while the tab is mounted.
   const [now] = useState(() => new Date());
 
-  // Lookup tables so each row can find its category/accounts in O(1).
+  // Lookup table so each row can find its category in O(1).
   const categoryById = new Map(categories.map((category) => [category.id, category]));
-  const accountById = new Map(accounts.map((account) => [account.id, account]));
 
   const visible = filterTransactions(transactions, categories, { query, filter });
   const sections = groupByDay(visible, now);
@@ -116,9 +114,7 @@ export default function ActivityScreen() {
         renderItem={({ item }) => (
           <TransactionRow
             transaction={item}
-            category={item.categoryId ? categoryById.get(item.categoryId) : undefined}
-            account={accountById.get(item.accountId)}
-            toAccount={item.toAccountId ? accountById.get(item.toAccountId) : undefined}
+            category={categoryById.get(item.categoryId)}
             onPress={(tx) => router.push({ pathname: "/transaction/[id]", params: { id: tx.id } })}
             onLongPress={confirmDelete}
           />

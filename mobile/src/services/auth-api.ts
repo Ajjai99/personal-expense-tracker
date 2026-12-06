@@ -9,10 +9,8 @@ export interface User {
   name: string;
   email: string;
   createdAt: string;
-  /** Expected monthly take-home income in paise, if the user shared it. */
-  monthlyIncome: number | null;
-  /** Day of the month the salary usually arrives (31 = last day). */
-  payday: number | null;
+  /** Most the user wants to spend in a calendar month, in paise; null if not set. */
+  monthlyLimit: number | null;
   /** False until the welcome setup is finished or skipped. */
   onboardingCompleted: boolean;
 }
@@ -61,10 +59,8 @@ export interface ProfileChanges {
   email?: string;
   /** Required by the server when `email` changes. */
   currentPassword?: string;
-  /** Paise; `null` clears it. */
-  monthlyIncome?: number | null;
-  /** 1–31; `null` clears it. */
-  payday?: number | null;
+  /** Monthly spending limit in paise; `null` clears it. */
+  monthlyLimit?: number | null;
   /** Marks the welcome setup as done (finished or skipped). */
   onboardingCompleted?: true;
 }

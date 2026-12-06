@@ -15,11 +15,11 @@ interface SummaryCardProps {
   color: string;
   /** Progress bar fill, 0–100 (values outside are clamped). */
   progress: number;
-  /** Also colour the amount with `color` (used for Net, to show over/under spending). */
+  /** Also colour the amount with `color` (e.g. green under the limit, red over it). */
   tintAmount?: boolean;
 }
 
-/** Small tile with an amount and a progress bar (Income / Expenses / Savings). */
+/** Small tile with an amount and a progress bar (e.g. the monthly limit). */
 export default function SummaryCard({
   title,
   amount,

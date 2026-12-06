@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Colors, FontSize, Radius, Spacing } from "@/theme";
 import type { Transaction } from "@/types/finance";
 
-import { describeTransaction, type AmountTone, type TransactionLookups } from "../describe-transaction";
+import { describeTransaction, type TransactionLookups } from "../describe-transaction";
 
 interface TransactionRowProps extends TransactionLookups {
   transaction: Transaction;
@@ -15,18 +15,12 @@ interface TransactionRowProps extends TransactionLookups {
   onLongPress?: (transaction: Transaction) => void;
 }
 
-const AMOUNT_COLORS: Record<AmountTone, string> = {
-  income: Colors.success,
-  expense: Colors.text,
-  neutral: Colors.textSecondary,
-};
-
 /**
  * One transaction in the Activity list: category icon, merchant, details and amount.
  * Memoised because long lists re-render often while searching.
  */
 function TransactionRow({ transaction, onPress, onLongPress, ...lookups }: TransactionRowProps) {
-  const { icon, color, subtitle, amountText, tone } = describeTransaction(transaction, lookups);
+  const { icon, color, subtitle, amountText } = describeTransaction(transaction, lookups);
 
   return (
     <Pressable
@@ -59,7 +53,7 @@ function TransactionRow({ transaction, onPress, onLongPress, ...lookups }: Trans
         </Text>
       </View>
 
-      <Text style={[styles.amount, { color: AMOUNT_COLORS[tone] }]}>{amountText}</Text>
+      <Text style={styles.amount}>{amountText}</Text>
     </Pressable>
   );
 }
@@ -121,6 +115,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   amount: {
+    color: Colors.text,
     fontSize: FontSize.base,
     fontWeight: "700",
   },

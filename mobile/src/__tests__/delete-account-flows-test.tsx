@@ -30,7 +30,7 @@ it("is reachable from Profile and explains what will be deleted", async () => {
 
   expect(router.getPathname()).toBe("/delete-account");
   expect(screen.getByText("This permanently deletes ajjai@example.com")).toBeTruthy();
-  expect(screen.getByText("All transactions: expenses, income and transfers")).toBeTruthy();
+  expect(screen.getByText("All your expenses")).toBeTruthy();
 });
 
 it("needs the password before asking for the final confirmation", async () => {

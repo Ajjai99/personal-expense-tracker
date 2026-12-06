@@ -44,7 +44,7 @@ async def create_category(
 async def update_category(
     category_id: uuid.UUID, body: CategoryUpdate, user: CurrentUser, session: SessionDep
 ) -> CategoryRead:
-    """Change the name, icon or colour. The kind (expense/income) is fixed."""
+    """Change the name, icon or colour."""
     category = await service.update_category(session, user.id, category_id, body)
     return CategoryRead.model_validate(category)
 
@@ -55,8 +55,8 @@ async def update_category(
 async def delete_category(
     category_id: uuid.UUID, user: CurrentUser, session: SessionDep, move_to: MoveTo = None
 ) -> None:
-    """Delete a category. If transactions use it, pass `moveTo` (another category of
-    the same kind) and they are moved there first. Its budget is deleted too."""
+    """Delete a category. If transactions use it, pass `moveTo` (another
+    category) and they are moved there first. Its budget is deleted too."""
     await service.delete_category(session, user.id, category_id, move_to)
 
 
