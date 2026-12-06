@@ -34,6 +34,8 @@ export interface BudgetSuggestion {
   /** Editable limit in rupees as typed ("5000"); empty when there's no suggestion. */
   limitText: string;
   selected: boolean;
+  /** True once the user ticked/unticked or typed in this row; their choice then wins. */
+  edited: boolean;
 }
 
 /** Rounds an amount to the nearest ₹100 (but never below ₹100). */
@@ -67,8 +69,25 @@ export function suggestBudgets(
         share,
         limitText: suggested !== null ? paiseToInput(suggested) : "",
         selected: suggested !== null,
+        edited: false,
       };
     })
     // Suggested ones first, biggest share first, then the rest in their usual order.
     .sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
+}
+
+/**
+ * Combines fresh suggestions (e.g. after the user went back and changed their
+ * monthly limit) with the rows they already worked on: rows the user edited
+ * keep their values; untouched rows take the new suggestion.
+ */
+export function mergeSuggestions(
+  previous: BudgetSuggestion[],
+  fresh: BudgetSuggestion[],
+): BudgetSuggestion[] {
+  const previousById = new Map(previous.map((row) => [row.categoryId, row]));
+  return fresh.map((row) => {
+    const earlier = previousById.get(row.categoryId);
+    return earlier?.edited ? earlier : row;
+  });
 }

@@ -1,5 +1,7 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import {
+  BackHandler,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -22,7 +24,7 @@ import { Colors, FontSize, Spacing } from "@/theme";
 import type { Paise } from "@/types/finance";
 import { parseRupeesInput } from "@/utils/rupee-input";
 
-import { type BudgetSuggestion, suggestBudgets } from "../onboarding-logic";
+import { type BudgetSuggestion, mergeSuggestions, suggestBudgets } from "../onboarding-logic";
 import BudgetsStep from "./budgets-step";
 import LimitStep from "./limit-step";
 
@@ -32,7 +34,8 @@ type Step = 0 | 1;
 /**
  * Welcome setup, shown once after registering (see the guards in app/_layout.tsx).
  * Two skippable steps: monthly spending limit → suggested category budgets.
- * Nothing is saved until the end; then the budgets are created and the profile
+ * "Back" (and Android's back button) returns to the limit step with everything
+ * entered so far kept. Nothing is saved until the end; then the budgets are created and the profile
  * is marked as set up, which moves the user to the Dashboard automatically.
  */
 export default function OnboardingScreen() {
@@ -50,6 +53,8 @@ export default function OnboardingScreen() {
   const [limitText, setLimitText] = useState("");
   const [limit, setLimit] = useState<Paise | null>(null);
   const [rows, setRows] = useState<BudgetSuggestion[]>([]);
+  // The limit the budget rows were suggested for (undefined = not built yet).
+  const [suggestedFor, setSuggestedFor] = useState<Paise | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -57,6 +62,17 @@ export default function OnboardingScreen() {
   useEffect(() => {
     if (status === "idle") void load();
   }, [status, load]);
+
+  // Android's back button goes to the previous step (on step 1 it does the usual thing).
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (step === 0) return false;
+      setError(null);
+      setStep(0);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [step]);
 
   if (status === "error") {
     return (
@@ -74,6 +90,17 @@ export default function OnboardingScreen() {
     setStep(next);
   }
 
+  /**
+   * Builds the budget rows for a limit. Re-entering the same limit keeps the rows
+   * exactly as left; a different limit refreshes the suggestions but keeps any
+   * row the user edited (see mergeSuggestions).
+   */
+  function prepareBudgetRows(forLimit: Paise | null) {
+    if (forLimit === suggestedFor) return;
+    setRows((current) => mergeSuggestions(current, suggestBudgets(categories, budgets, forLimit)));
+    setSuggestedFor(forLimit);
+  }
+
   // --- Step navigation --------------------------------------------------------
 
   function continueFromLimit() {
@@ -83,13 +110,13 @@ export default function OnboardingScreen() {
       return;
     }
     setLimit(parsed.paise);
-    setRows(suggestBudgets(categories, budgets, parsed.paise));
+    prepareBudgetRows(parsed.paise);
     goTo(1);
   }
 
   function skipLimit() {
     setLimit(null);
-    setRows(suggestBudgets(categories, budgets, null));
+    prepareBudgetRows(null);
     goTo(1);
   }
 
@@ -153,6 +180,20 @@ export default function OnboardingScreen() {
     <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
       <View style={styles.header}>
         <View>
+          {step > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              accessibilityHint="Go to the previous step"
+              disabled={isSaving}
+              hitSlop={10}
+              onPress={() => goTo(0)}
+              style={styles.back}
+            >
+              <Ionicons name="chevron-back" size={18} color={Colors.primaryLight} />
+              <Text style={styles.backText}>Back</Text>
+            </Pressable>
+          )}
           <Text style={styles.stepCount}>Step {step + 1} of {STEP_TITLES.length}</Text>
           <Text style={styles.title} accessibilityRole="header">
             {STEP_TITLES[step]}
@@ -197,7 +238,9 @@ export default function OnboardingScreen() {
               onToggle={(id) => {
                 setError(null);
                 setRows((current) =>
-                  current.map((row) => (row.categoryId === id ? { ...row, selected: !row.selected } : row)),
+                  current.map((row) =>
+                    row.categoryId === id ? { ...row, selected: !row.selected, edited: true } : row,
+                  ),
                 );
               }}
               onLimitChange={(id, text) => {
@@ -205,7 +248,9 @@ export default function OnboardingScreen() {
                 setRows((current) =>
                   current.map((row) =>
                     // Typing an amount ticks the row, since that's clearly the intent.
-                    row.categoryId === id ? { ...row, limitText: text, selected: text.trim() !== "" } : row,
+                    row.categoryId === id
+                      ? { ...row, limitText: text, selected: text.trim() !== "", edited: true }
+                      : row,
                   ),
                 );
               }}
@@ -245,6 +290,18 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
+  },
+  back: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    marginBottom: Spacing.xs,
+    marginLeft: -4,
+  },
+  backText: {
+    color: Colors.primaryLight,
+    fontSize: FontSize.base,
+    fontWeight: "600",
   },
   stepCount: {
     color: Colors.textSecondary,

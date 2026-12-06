@@ -1,4 +1,8 @@
-import { roundSuggestion, suggestBudgets } from "@/features/onboarding/onboarding-logic";
+import {
+  mergeSuggestions,
+  roundSuggestion,
+  suggestBudgets,
+} from "@/features/onboarding/onboarding-logic";
 import type { Category } from "@/types/finance";
 import { paiseToInput, parseRupeesInput } from "@/utils/rupee-input";
 
@@ -38,6 +42,30 @@ describe("suggestBudgets", () => {
   it("rounds suggestions to a friendly ₹100", () => {
     expect(roundSuggestion(1_234_567)).toBe(1_230_000); // ₹12,345.67 → ₹12,300
     expect(roundSuggestion(4_000)).toBe(10_000); // never below ₹100
+  });
+});
+
+describe("mergeSuggestions", () => {
+  it("keeps rows the user edited and refreshes the untouched ones", () => {
+    const first = suggestBudgets(categories, [], 3_000_000); // ₹30,000
+    const edited = first.map((row) =>
+      row.categoryId === "groceries" ? { ...row, limitText: "7000", edited: true } : row,
+    );
+    const fresh = suggestBudgets(categories, [], 6_000_000); // went back: ₹60,000
+
+    const merged = mergeSuggestions(edited, fresh);
+
+    expect(merged.map((r) => [r.name, r.limitText])).toEqual([
+      ["Housing", "24000"], // refreshed (40%)
+      ["Groceries", "7000"], // the user's own value is kept
+      ["Dining", "6000"], // refreshed (10%)
+      ["Pets", ""],
+    ]);
+  });
+
+  it("returns the fresh suggestions when nothing was edited yet", () => {
+    const fresh = suggestBudgets(categories, [], 3_000_000);
+    expect(mergeSuggestions([], fresh)).toEqual(fresh);
   });
 });
 
