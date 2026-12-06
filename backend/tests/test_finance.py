@@ -17,7 +17,6 @@ async def lookup(client: AsyncClient, auth: dict) -> dict[str, str]:
 
 def expense(ids: dict[str, str], **overrides) -> dict:
     return {
-        "type": "expense",
         "amount": 45000,
         "categoryId": ids["Dining"],
         "accountId": ids["Bank Account"],
@@ -40,11 +39,9 @@ async def test_create_and_read_a_transaction_in_camel_case(client: AsyncClient, 
     created = response.json()
     assert created == {
         "id": created["id"],
-        "type": "expense",
         "amount": 45000,
         "categoryId": ids["Dining"],
         "accountId": ids["Bank Account"],
-        "toAccountId": None,
         "merchant": "Starbucks Coffee",
         "note": "Team coffee",
         "date": "2026-11-29T04:54:00Z",  # stored and returned in UTC
@@ -55,58 +52,22 @@ async def test_create_and_read_a_transaction_in_camel_case(client: AsyncClient, 
     assert fetched.json() == created
 
 
-async def test_transfer_between_two_accounts(client: AsyncClient, auth: dict):
-    ids = await lookup(client, auth)
-    transfer = {
-        "type": "transfer",
-        "amount": 3_000_000,
-        "accountId": ids["Bank Account"],
-        "toAccountId": ids["Credit Card"],
-        "merchant": "Transfer to Savings",
-        "date": "2026-11-02T09:00:00Z",
-    }
-    response = await client.post(f"{API}/transactions", json=transfer, headers=bearer(auth))
-    assert response.status_code == 201
-    assert response.json()["categoryId"] is None
-
-
 async def test_transaction_rules_are_enforced(client: AsyncClient, auth: dict):
     ids = await lookup(client, auth)
     cases = [
         (expense(ids, amount=0), "amount"),
         (expense(ids, amount=12.5), "amount"),  # paise must be whole numbers
-        (expense(ids, categoryId=None), "A category is required for expense transactions."),
-        (
-            expense(ids, toAccountId=ids["Credit Card"]),
-            "Only transfers can have a destination account.",
-        ),
+        (expense(ids, categoryId=None), "categoryId"),
         (expense(ids, date="2026-11-29T10:24:00"), "date"),  # timezone required
         (expense(ids, merchant="   "), "merchant"),
-        (
-            {
-                **expense(ids),
-                "type": "transfer",
-                "categoryId": None,
-                "toAccountId": ids["Bank Account"],
-            },
-            "Transfers need two different accounts.",
-        ),
+        # Income and transfers no longer exist: the old fields are unknown and rejected.
+        (expense(ids, type="income"), "type"),
+        (expense(ids, toAccountId=ids["Credit Card"]), "toAccountId"),
     ]
     for payload, expected in cases:
         response = await client.post(f"{API}/transactions", json=payload, headers=bearer(auth))
         assert response.status_code == 422, payload
         assert expected in response.json()["detail"], response.json()
-
-
-async def test_category_must_match_the_transaction_type(client: AsyncClient, auth: dict):
-    ids = await lookup(client, auth)
-    response = await client.post(
-        f"{API}/transactions", json=expense(ids, categoryId=ids["Salary"]), headers=bearer(auth)
-    )
-    assert response.status_code == 422
-    assert response.json()["detail"] == (
-        '"Salary" is an income category and can\'t be used for expense.'
-    )
 
 
 # --- Transactions: list / update / delete ------------------------------------
@@ -121,28 +82,14 @@ async def test_list_is_newest_first_with_filters_and_paging(client: AsyncClient,
             json=expense(ids, merchant=f"Day {day}", date=f"2026-11-0{day}T12:00:00Z"),
             headers=headers,
         )
-    await client.post(
-        f"{API}/transactions",
-        json=expense(
-            ids,
-            type="income",
-            categoryId=ids["Salary"],
-            merchant="Salary",
-            date="2026-11-01T09:00:00Z",
-        ),
-        headers=headers,
-    )
 
     everything = (await client.get(f"{API}/transactions", headers=headers)).json()
-    assert [t["merchant"] for t in everything["items"]] == ["Day 3", "Day 2", "Day 1", "Salary"]
+    assert [t["merchant"] for t in everything["items"]] == ["Day 3", "Day 2", "Day 1"]
     assert everything["nextOffset"] is None
 
     page = (await client.get(f"{API}/transactions?limit=2", headers=headers)).json()
     assert [t["merchant"] for t in page["items"]] == ["Day 3", "Day 2"]
     assert page["nextOffset"] == 2
-
-    income = (await client.get(f"{API}/transactions?type=income", headers=headers)).json()
-    assert [t["merchant"] for t in income["items"]] == ["Salary"]
 
     window = (
         await client.get(
@@ -165,21 +112,13 @@ async def test_partial_update_is_revalidated(client: AsyncClient, auth: dict):
     assert updated.json()["amount"] == 50000
     assert updated.json()["merchant"] == "Starbucks Coffee"  # untouched
 
-    # Turning it into a transfer without clearing the category is rejected...
-    bad = await client.patch(
-        url, json={"type": "transfer", "toAccountId": ids["Credit Card"]}, headers=headers
-    )
-    assert bad.status_code == 422
-    assert bad.json()["detail"] == "Transfers cannot have a category."
+    # The merged result is re-checked: the category can be changed but not removed.
+    removed = await client.patch(url, json={"categoryId": None}, headers=headers)
+    assert removed.status_code == 422
 
-    # ...but works when the request is consistent.
-    good = await client.patch(
-        url,
-        json={"type": "transfer", "toAccountId": ids["Credit Card"], "categoryId": None},
-        headers=headers,
-    )
-    assert good.status_code == 200
-    assert good.json()["type"] == "transfer"
+    moved = await client.patch(url, json={"categoryId": ids["Groceries"]}, headers=headers)
+    assert moved.status_code == 200
+    assert moved.json()["categoryId"] == ids["Groceries"]
 
 
 async def test_delete_transaction(client: AsyncClient, auth: dict):
@@ -199,7 +138,7 @@ async def test_create_category_and_account_with_duplicate_protection(
     client: AsyncClient, auth: dict
 ):
     headers = bearer(auth)
-    category = {"name": "Pets", "icon": "paw-outline", "color": "#FF8800", "kind": "expense"}
+    category = {"name": "Pets", "icon": "paw-outline", "color": "#FF8800"}
     assert (
         await client.post(f"{API}/categories", json=category, headers=headers)
     ).status_code == 201
@@ -235,11 +174,6 @@ async def test_budget_lifecycle(client: AsyncClient, auth: dict):
         f"{API}/budgets", json={"categoryId": ids["Dining"], "limit": 100}, headers=headers
     )
     assert duplicate.status_code == 409
-
-    income_budget = await client.post(
-        f"{API}/budgets", json={"categoryId": ids["Salary"], "limit": 100}, headers=headers
-    )
-    assert income_budget.status_code == 422
 
     updated = await client.put(
         f"{API}/budgets/{budget['id']}", json={"limit": 2_500_000}, headers=headers

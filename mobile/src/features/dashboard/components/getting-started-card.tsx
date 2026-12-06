@@ -28,8 +28,8 @@ export default function GettingStartedCard({ hasBudgets }: GettingStartedCardPro
   const actions: Action[] = [
     {
       icon: "add-circle-outline",
-      title: "Add your first transaction",
-      subtitle: "An expense, your salary or a transfer",
+      title: "Add your first expense",
+      subtitle: "Amount, category, done",
       href: "/add-expense",
     },
     ...(hasBudgets

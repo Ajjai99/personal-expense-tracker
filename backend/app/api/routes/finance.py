@@ -14,7 +14,6 @@ from app.schemas.finance import (
     TransactionCreate,
     TransactionPage,
     TransactionRead,
-    TransactionType,
     TransactionUpdate,
 )
 from app.services import finance_service as service
@@ -30,13 +29,12 @@ async def list_transactions(
     session: SessionDep,
     start: Annotated[AwareDatetime | None, Query(alias="from")] = None,
     end: Annotated[AwareDatetime | None, Query(alias="to")] = None,
-    type_: Annotated[TransactionType | None, Query(alias="type")] = None,
     limit: Annotated[int, Query(ge=1, le=1000)] = 500,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> TransactionPage:
     """Newest first. Use `nextOffset` from the response to fetch the next page."""
     return await service.list_transactions(
-        session, user.id, start=start, end=end, type_=type_, limit=limit, offset=offset
+        session, user.id, start=start, end=end, limit=limit, offset=offset
     )
 
 

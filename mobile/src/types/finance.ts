@@ -12,15 +12,11 @@ export type ISODateString = string;
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
-export type TransactionType = "expense" | "income" | "transfer";
-
 export interface Category {
   id: string;
   name: string;
   icon: IconName;
   color: string;
-  /** Which transaction type this category is offered for. */
-  kind: "expense" | "income";
 }
 
 export interface Account {
@@ -30,16 +26,13 @@ export interface Account {
   mask?: string;
 }
 
+/** An expense. The app tracks spending only: there is no income or transfer. */
 export interface Transaction {
   id: string;
-  type: TransactionType;
-  /** Always positive; `type` decides whether it is money in or out. */
+  /** Always positive. */
   amount: Paise;
-  /** Required for expense and income, absent for transfers. */
-  categoryId?: string;
+  categoryId: string;
   accountId: string;
-  /** Destination account, only for transfers. */
-  toAccountId?: string;
   merchant: string;
   note?: string;
   date: ISODateString;

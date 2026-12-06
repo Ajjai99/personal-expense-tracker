@@ -18,7 +18,6 @@ async def add_expense(client: AsyncClient, auth: dict, category_id: str, account
     response = await client.post(
         f"{API}/transactions",
         json={
-            "type": "expense",
             "amount": 55000,
             "categoryId": category_id,
             "accountId": account_id,
@@ -51,18 +50,15 @@ async def test_edit_category_name_icon_and_colour(client: AsyncClient, auth: dic
         "name": "Eating Out",
         "icon": "cafe-outline",
         "color": "#FF8800",
-        "kind": "expense",
     }
 
 
-async def test_category_kind_cannot_be_changed_and_names_cannot_be_blank(
-    client: AsyncClient, auth: dict
-):
+async def test_categories_have_no_kind_and_names_cannot_be_blank(client: AsyncClient, auth: dict):
     ids = await ids_by_name(client, auth)
     url = f"{API}/categories/{ids['Dining']}"
 
     kind_change = await client.patch(url, json={"kind": "income"}, headers=bearer(auth))
-    assert kind_change.status_code == 422  # unknown field: kind is not editable
+    assert kind_change.status_code == 422  # unknown field: categories no longer have a kind
 
     blank = await client.patch(url, json={"name": None}, headers=bearer(auth))
     assert blank.status_code == 422
@@ -75,7 +71,7 @@ async def test_renaming_to_an_existing_name_is_a_conflict(client: AsyncClient, a
         f"{API}/categories/{ids['Dining']}", json={"name": "Groceries"}, headers=bearer(auth)
     )
     assert response.status_code == 409
-    assert response.json()["detail"] == 'You already have an expense category named "Groceries".'
+    assert response.json()["detail"] == 'You already have a category named "Groceries".'
 
 
 async def test_delete_unused_category(client: AsyncClient, auth: dict):
@@ -120,32 +116,31 @@ async def test_delete_category_moves_its_transactions_and_drops_its_budget(
     assert (await client.get(f"{API}/budgets", headers=headers)).json() == []
 
 
-async def test_transactions_can_only_move_to_a_category_of_the_same_kind(
+async def test_transactions_cannot_move_into_the_category_being_deleted(
     client: AsyncClient, auth: dict
 ):
     ids = await ids_by_name(client, auth)
     await add_expense(client, auth, ids["Dining"], ids["Cash"])
 
-    for target in (ids["Salary"], ids["Dining"]):  # wrong kind, and itself
-        response = await client.delete(
-            f"{API}/categories/{ids['Dining']}", params={"moveTo": target}, headers=bearer(auth)
-        )
-        assert response.status_code == 422, target
+    response = await client.delete(
+        f"{API}/categories/{ids['Dining']}", params={"moveTo": ids["Dining"]}, headers=bearer(auth)
+    )
+    assert response.status_code == 422
 
 
-async def test_the_last_category_of_a_kind_cannot_be_deleted(client: AsyncClient, auth: dict):
+async def test_the_last_category_cannot_be_deleted(client: AsyncClient, auth: dict):
     ids = await ids_by_name(client, auth)
     headers = bearer(auth)
-    assert (
-        await client.delete(f"{API}/categories/{ids['Freelance']}", headers=headers)
-    ).status_code == 204
-    assert (
-        await client.delete(f"{API}/categories/{ids['Other']}", headers=headers)
-    ).status_code == 204
+    names = list(ids)
+    categories = [name for name in names if name not in ("Bank Account", "Credit Card", "Cash")]
+    for name in categories[1:]:
+        assert (
+            await client.delete(f"{API}/categories/{ids[name]}", headers=headers)
+        ).status_code == 204
 
-    last = await client.delete(f"{API}/categories/{ids['Salary']}", headers=headers)
+    last = await client.delete(f"{API}/categories/{ids[categories[0]]}", headers=headers)
     assert last.status_code == 409
-    assert last.json()["detail"] == "You need at least one income category."
+    assert last.json()["detail"] == "You need at least one category."
 
 
 # --- Accounts ------------------------------------------------------------------
@@ -167,26 +162,10 @@ async def test_rename_account_and_set_or_clear_its_last_four_digits(
     assert cleared.json()["name"] == "HDFC Credit Card"  # untouched
 
 
-async def test_delete_account_moves_expenses_and_both_sides_of_transfers(
-    client: AsyncClient, auth: dict
-):
+async def test_delete_account_moves_its_expenses(client: AsyncClient, auth: dict):
     ids = await ids_by_name(client, auth)
     headers = bearer(auth)
     movie = await add_expense(client, auth, ids["Dining"], ids["Credit Card"])
-    transfer = (
-        await client.post(
-            f"{API}/transactions",
-            json={
-                "type": "transfer",
-                "amount": 100000,
-                "accountId": ids["Bank Account"],
-                "toAccountId": ids["Credit Card"],
-                "merchant": "Card bill",
-                "date": "2026-11-28T09:00:00Z",
-            },
-            headers=headers,
-        )
-    ).json()
 
     response = await client.delete(
         f"{API}/accounts/{ids['Credit Card']}", params={"moveTo": ids["Cash"]}, headers=headers
@@ -194,32 +173,6 @@ async def test_delete_account_moves_expenses_and_both_sides_of_transfers(
 
     assert response.status_code == 204
     assert (await get_transaction(client, auth, movie["id"]))["accountId"] == ids["Cash"]
-    assert (await get_transaction(client, auth, transfer["id"]))["toAccountId"] == ids["Cash"]
-
-
-async def test_cannot_merge_two_accounts_that_have_transfers_between_them(
-    client: AsyncClient, auth: dict
-):
-    ids = await ids_by_name(client, auth)
-    headers = bearer(auth)
-    await client.post(
-        f"{API}/transactions",
-        json={
-            "type": "transfer",
-            "amount": 100000,
-            "accountId": ids["Bank Account"],
-            "toAccountId": ids["Cash"],
-            "merchant": "ATM",
-            "date": "2026-11-28T09:00:00Z",
-        },
-        headers=headers,
-    )
-
-    response = await client.delete(
-        f"{API}/accounts/{ids['Cash']}", params={"moveTo": ids["Bank Account"]}, headers=headers
-    )
-    assert response.status_code == 409
-    assert response.json()["detail"].startswith('1 transfer between "Cash" and "Bank Account"')
 
 
 async def test_the_last_account_cannot_be_deleted(client: AsyncClient, auth: dict):

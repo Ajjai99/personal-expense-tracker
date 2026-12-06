@@ -2,7 +2,7 @@ import {
   getPeriodRange,
   isInRange,
   percentChange,
-  summarize,
+  totalSpent,
   type DateRange,
 } from "@/store/selectors";
 import type { Category, Paise, Transaction } from "@/types/finance";
@@ -10,7 +10,7 @@ import { addDays, addMonths, endOfDay, startOfDay, startOfMonth } from "@/utils/
 
 /*
  * Pure calculations behind the Insights screen. Everything is derived from
- * the user's transactions (and, for the savings rate, their stated income).
+ * the user's transactions (every transaction is an expense).
  * "This month" always means the 1st up to today, and comparisons with last
  * month use the same number of days so they're fair.
  */
@@ -25,7 +25,7 @@ const PATTERN_LOOKBACK_DAYS = 90;
 const RECURRING_LOOKBACK_DAYS = 45;
 
 function expensesIn(transactions: Transaction[], range: DateRange): Transaction[] {
-  return transactions.filter((tx) => tx.type === "expense" && isInRange(tx, range));
+  return transactions.filter((tx) => isInRange(tx, range));
 }
 
 function sum(transactions: Transaction[]): Paise {
@@ -46,8 +46,8 @@ export interface MonthComparison {
 
 export function compareWithLastMonth(transactions: Transaction[], now: Date): MonthComparison {
   const range = getPeriodRange("month", now);
-  const spent = summarize(transactions, range).expenses;
-  const previousSpent = summarize(transactions, range.previous).expenses;
+  const spent = totalSpent(transactions, range);
+  const previousSpent = totalSpent(transactions, range.previous);
   return {
     spent,
     previousSpent,
@@ -66,7 +66,7 @@ export interface CategoryChange {
   change: number | null;
 }
 
-/** Expense categories whose spending moved the most vs the same days last month. */
+/** Categories whose spending moved the most vs the same days last month. */
 export function biggestCategoryChanges(
   transactions: Transaction[],
   categories: Category[],
@@ -78,7 +78,6 @@ export function biggestCategoryChanges(
   const previous = expensesIn(transactions, range.previous);
 
   return categories
-    .filter((category) => category.kind === "expense")
     .map((category) => {
       const spent = sum(current.filter((tx) => tx.categoryId === category.id));
       const previousSpent = sum(previous.filter((tx) => tx.categoryId === category.id));
@@ -197,33 +196,6 @@ export function busiestWeekday(transactions: Transaction[], now: Date): WeekdayP
   return { weekday: WEEKDAYS[best], share: totals[best] / sum(everyday) };
 }
 
-// --- Savings --------------------------------------------------------------------
-
-export interface SavingsRate {
-  income: Paise;
-  spent: Paise;
-  /** (income − spent) / income; negative when spending exceeded income. */
-  rate: number;
-  /** True when no income was recorded yet and the profile's monthly income was used. */
-  usesExpectedIncome: boolean;
-}
-
-/**
- * Share of this month's income kept so far. Uses recorded income; if none is
- * recorded yet, falls back to the monthly income from the profile.
- */
-export function savingsRate(
-  transactions: Transaction[],
-  now: Date,
-  expectedIncome: Paise | null,
-): SavingsRate | null {
-  const { income: recorded, expenses } = summarize(transactions, getPeriodRange("month", now));
-  const usesExpectedIncome = recorded === 0 && expectedIncome !== null;
-  const income = usesExpectedIncome ? (expectedIncome ?? 0) : recorded;
-  if (income <= 0) return null;
-  return { income, spent: expenses, rate: (income - expenses) / income, usesExpectedIncome };
-}
-
 // --- Recurring payments ----------------------------------------------------------
 
 export interface RecurringPayment {
@@ -245,7 +217,7 @@ export function recurringPayments(
   const latestByMerchant = new Map<string, Transaction>();
 
   for (const tx of transactions) {
-    if (tx.type !== "expense" || !tx.isRecurring) continue;
+    if (!tx.isRecurring) continue;
     const date = new Date(tx.date);
     if (date < since || date > endOfDay(now)) continue;
     const key = tx.merchant.trim().toLowerCase();
@@ -257,7 +229,7 @@ export function recurringPayments(
     .map((tx) => ({
       merchant: tx.merchant.trim(),
       amount: tx.amount,
-      category: tx.categoryId ? categoryById.get(tx.categoryId) : undefined,
+      category: categoryById.get(tx.categoryId),
       lastPaid: tx.date,
     }))
     .sort((a, b) => b.amount - a.amount);

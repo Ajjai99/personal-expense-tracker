@@ -56,7 +56,7 @@ describe("buildBudgetOverview", () => {
     makeTransaction({ categoryId: "groceries", amount: 450_000, date: at(10, 10) }),
     makeTransaction({ categoryId: "groceries", amount: 100_000, date: at(10, 18) }),
     makeTransaction({ categoryId: "dining", amount: 999_999, date: at(9, 28) }), // October
-    makeTransaction({ type: "income", categoryId: "salary", amount: 5_000_000, date: at(10, 1) }),
+    makeTransaction({ categoryId: "health", amount: 5_000_000, date: at(10, 1) }), // no budget
   ];
 
   it("totals this month's spending per budget, worst first", () => {

@@ -114,13 +114,8 @@ export const useFinanceStore = create<FinanceState>()((set, get) => ({
   },
 
   updateTransaction: async (id, input) => {
-    // Send every field, with null for empty optional ones (see toUpdatePayload).
-    const updated = await financeApi.updateTransaction(id, {
-      ...input,
-      categoryId: input.categoryId ?? null,
-      toAccountId: input.toAccountId ?? null,
-      note: input.note ?? null,
-    });
+    // Send every field, with null to clear a removed note.
+    const updated = await financeApi.updateTransaction(id, { ...input, note: input.note ?? null });
     set((state) => ({ transactions: sortNewestFirst(replaceById(state.transactions, updated)) }));
     return updated;
   },

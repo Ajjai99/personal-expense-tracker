@@ -46,7 +46,6 @@ async def add_some_data(client: AsyncClient, auth: dict) -> None:
     await client.post(
         f"{API}/transactions",
         json={
-            "type": "expense",
             "amount": 45_000,
             "categoryId": dining,
             "accountId": accounts[0]["id"],

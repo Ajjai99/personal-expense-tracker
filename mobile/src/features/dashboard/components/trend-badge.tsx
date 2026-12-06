@@ -5,7 +5,7 @@ import { Colors, FontSize, Spacing } from "@/theme";
 import { formatPercentChange } from "@/utils/percent";
 
 interface TrendBadgeProps {
-  /** Whole-number percentage change; positive is good (green), negative bad (red). */
+  /** Whole-number % change in spending: more spending is red, less is green. */
   change: number;
   /** What the change is measured against, e.g. "October" or "last week". */
   comparisonLabel: string;
@@ -13,8 +13,8 @@ interface TrendBadgeProps {
 
 /** Pill such as "↗ +18% vs October", coloured by direction. */
 export default function TrendBadge({ change, comparisonLabel }: TrendBadgeProps) {
-  const isUp = change >= 0;
-  const color = isUp ? Colors.success : Colors.danger;
+  const isUp = change > 0;
+  const color = isUp ? Colors.danger : Colors.success;
   const text = `${formatPercentChange(change)} vs ${comparisonLabel}`;
 
   return (

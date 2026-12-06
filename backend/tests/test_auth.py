@@ -49,8 +49,9 @@ async def test_register_creates_starter_categories_and_accounts(client: AsyncCli
     categories = (await client.get(f"{API}/categories", headers=bearer(auth))).json()
     accounts = (await client.get(f"{API}/accounts", headers=bearer(auth))).json()
 
-    assert len(categories) == 10
-    assert {"name": "Dining", "kind": "expense"}.items() <= categories[0].items()
+    assert len(categories) == 8
+    assert categories[0]["name"] == "Dining"
+    assert "kind" not in categories[0]
     assert [account["name"] for account in accounts] == ["Bank Account", "Credit Card", "Cash"]
 
 

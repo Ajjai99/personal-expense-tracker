@@ -9,19 +9,19 @@ import type { BudgetSuggestion } from "../onboarding-logic";
 
 interface BudgetsStepProps {
   rows: BudgetSuggestion[];
-  monthlyIncome: Paise | null;
+  monthlyLimit: Paise | null;
   onToggle: (categoryId: string) => void;
   onLimitChange: (categoryId: string, text: string) => void;
 }
 
 /** Step 2: tick the categories to budget and adjust the suggested monthly limits. */
-export default function BudgetsStep({ rows, monthlyIncome, onToggle, onLimitChange }: BudgetsStepProps) {
+export default function BudgetsStep({ rows, monthlyLimit, onToggle, onLimitChange }: BudgetsStepProps) {
   return (
     <View style={styles.container}>
       <Text style={styles.lead}>
-        {monthlyIncome !== null
-          ? `Suggested from your income of ${formatMoney(monthlyIncome)}: about 70% for spending, ` +
-            "leaving 30% to save. Adjust or untick anything."
+        {monthlyLimit !== null
+          ? `Your ${formatMoney(monthlyLimit)} limit, split across categories as a starting ` +
+            "point. Adjust or untick anything."
           : "Tick the categories you want to keep an eye on and enter a monthly limit."}
       </Text>
 

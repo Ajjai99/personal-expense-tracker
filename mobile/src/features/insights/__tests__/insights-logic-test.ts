@@ -5,7 +5,6 @@ import {
   hasRecentSpending,
   monthlyTrend,
   recurringPayments,
-  savingsRate,
   spendingPace,
   topCategories,
   topMerchants,
@@ -18,7 +17,7 @@ import { formatCompactMoney } from "@/utils/format";
 const NOW = new Date(2026, 10, 20, 15, 0);
 const at = (month: number, day: number, hour = 12) => new Date(2026, month, day, hour).toISOString();
 
-const expense = (overrides: Partial<Transaction>) => makeTransaction({ type: "expense", ...overrides });
+const expense = (overrides: Partial<Transaction>) => makeTransaction(overrides);
 
 const transactions: Transaction[] = [
   // This month (1–20 Nov)
@@ -26,7 +25,6 @@ const transactions: Transaction[] = [
   expense({ merchant: "Swiggy", categoryId: "dining", amount: 60_000, date: at(10, 7) }),
   expense({ merchant: "swiggy ", categoryId: "dining", amount: 40_000, date: at(10, 14) }),
   expense({ merchant: "Reliance Fresh", categoryId: "groceries", amount: 300_000, date: at(10, 15) }),
-  makeTransaction({ type: "income", categoryId: "salary", merchant: "Salary", amount: 5_000_000, date: at(10, 1) }),
   // Last month, within 1–20 Oct (comparable) and after 20 Oct (not comparable)
   expense({ merchant: "Swiggy", categoryId: "dining", amount: 400_000, date: at(9, 10) }),
   expense({ merchant: "Reliance Fresh", categoryId: "groceries", amount: 100_000, date: at(9, 12) }),
@@ -107,25 +105,6 @@ describe("busiestWeekday", () => {
       expense({ amount: 9_000_000, isRecurring: true, date: at(10, 2) }), // rent on a Monday
     ];
     expect(busiestWeekday(enough, NOW)).toEqual({ weekday: "Saturday", share: 200_000 / 350_000 });
-  });
-});
-
-describe("savingsRate", () => {
-  it("uses recorded income this month", () => {
-    const rate = savingsRate(transactions, NOW, null)!;
-    expect(rate.usesExpectedIncome).toBe(false);
-    expect(rate.rate).toBeCloseTo((5_000_000 - 2_400_000) / 5_000_000);
-  });
-
-  it("falls back to the profile income when none is recorded yet", () => {
-    const noIncome = transactions.filter((tx) => tx.type !== "income");
-    const rate = savingsRate(noIncome, NOW, 4_000_000)!;
-    expect(rate).toMatchObject({ income: 4_000_000, usesExpectedIncome: true });
-    expect(rate.rate).toBeCloseTo(0.4);
-  });
-
-  it("is unknown without any income", () => {
-    expect(savingsRate(transactions.filter((tx) => tx.type !== "income"), NOW, null)).toBeNull();
   });
 });
 

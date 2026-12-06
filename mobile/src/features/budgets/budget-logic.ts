@@ -84,7 +84,7 @@ export function buildBudgetOverview(
 
   const spentByCategory = new Map<string, Paise>();
   for (const tx of transactions) {
-    if (tx.type !== "expense" || !tx.categoryId || !isInRange(tx, window)) continue;
+    if (!isInRange(tx, window)) continue;
     spentByCategory.set(tx.categoryId, (spentByCategory.get(tx.categoryId) ?? 0) + tx.amount);
   }
 
@@ -115,10 +115,10 @@ export function buildBudgetOverview(
   return { month: window, lines, totalLimit, totalSpent, totalRemaining, safePerDay };
 }
 
-/** Expense categories that don't have a budget yet (offered when adding one). */
+/** Categories that don't have a budget yet (offered when adding one). */
 export function categoriesWithoutBudget(categories: Category[], budgets: Budget[]): Category[] {
   const budgeted = new Set(budgets.map((b) => b.categoryId));
-  return categories.filter((c) => c.kind === "expense" && !budgeted.has(c.id));
+  return categories.filter((c) => !budgeted.has(c.id));
 }
 
 /** Previous/next month helpers for the month switcher; the future is not allowed. */

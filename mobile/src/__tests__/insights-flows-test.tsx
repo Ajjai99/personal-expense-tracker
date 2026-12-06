@@ -32,13 +32,6 @@ it("shows this month's figures, top lists, recurring payments and the trend", as
       isRecurring: true,
       date: thisMonth(1),
     }),
-    makeTransaction({
-      type: "income",
-      merchant: "Salary",
-      categoryId: "salary",
-      amount: 1_000_000,
-      date: thisMonth(1),
-    }),
   ]);
   await renderRouter("src/app", { initialUrl: "/dashboard" });
   await fireEvent.press(screen.getByRole("tab", { name: "Insights" }));
@@ -46,8 +39,9 @@ it("shows this month's figures, top lists, recurring payments and the trend", as
   // This month so far: ₹1,600 spent (the amount also appears on the Dashboard tab).
   expect(screen.getByText("spent this month")).toBeTruthy();
   expect(screen.getAllByText("₹1,600").length).toBeGreaterThan(0);
-  // Savings rate: (₹10,000 − ₹1,600) / ₹10,000 = 84%.
-  expect(screen.getByText("84%")).toBeTruthy();
+  // No monthly limit set, so there's no limit card (and nothing about income).
+  expect(screen.queryByText("Monthly limit")).toBeNull();
+  expect(screen.queryByText(/income/i)).toBeNull();
   // Top merchants: Swiggy twice.
   expect(screen.getByLabelText("Swiggy, ₹1,000, 2 payments")).toBeTruthy();
   // Recurring payments.
@@ -57,12 +51,13 @@ it("shows this month's figures, top lists, recurring payments and the trend", as
   expect(screen.getByLabelText(/^Spending per month\. .* so far: ₹1,600$/)).toBeTruthy();
 });
 
-it("uses the profile income for the savings rate before any income is recorded", async () => {
+it("shows what's left of the monthly limit", async () => {
   signInWithData([makeTransaction({ categoryId: "dining", amount: 1_000_000, date: thisMonth(1) })]);
-  useAuthStore.setState({ user: { ...testUser, monthlyIncome: 4_000_000 } });
+  useAuthStore.setState({ user: { ...testUser, monthlyLimit: 4_000_000 } });
   await renderRouter("src/app", { initialUrl: "/insights" });
 
-  // (₹40,000 − ₹10,000) / ₹40,000 = 75%.
-  expect(screen.getByText("75%")).toBeTruthy();
-  expect(screen.getByText(/using the monthly income from your profile/)).toBeTruthy();
+  // ₹40,000 − ₹10,000 = ₹30,000 left.
+  expect(screen.getByText("Monthly limit")).toBeTruthy();
+  expect(screen.getByText("₹30,000")).toBeTruthy();
+  expect(screen.getByText("left of your ₹40,000 limit")).toBeTruthy();
 });

@@ -2,10 +2,11 @@ import {
   buildSpendingSeries,
   buildCategoryBreakdown,
   getBudgetProgress,
+  getMonthlyLimitProgress,
   getPeriodRange,
   percentChange,
-  summarize,
   toWholePercentages,
+  totalSpent,
 } from "@/store/selectors";
 import type { Budget, Category, Transaction } from "@/types/finance";
 
@@ -14,7 +15,7 @@ const NOW = new Date(2026, 10, 29, 14, 0);
 
 let nextId = 0;
 function tx(
-  overrides: Partial<Transaction> & Pick<Transaction, "type" | "amount" | "date">,
+  overrides: Partial<Transaction> & Pick<Transaction, "amount" | "date">,
 ): Transaction {
   nextId += 1;
   return {
@@ -22,7 +23,7 @@ function tx(
     accountId: "everyday",
     merchant: "Test",
     isRecurring: false,
-    categoryId: overrides.type === "transfer" ? undefined : "dining",
+    categoryId: "dining",
     ...overrides,
   };
 }
@@ -31,12 +32,12 @@ const at = (month: number, day: number, hour = 12) =>
   new Date(2026, month, day, hour).toISOString();
 
 const categories: Category[] = [
-  { id: "housing", name: "Housing", icon: "home-outline", color: "#1", kind: "expense" },
-  { id: "dining", name: "Dining", icon: "restaurant-outline", color: "#2", kind: "expense" },
-  { id: "shopping", name: "Shopping", icon: "bag-outline", color: "#3", kind: "expense" },
-  { id: "groceries", name: "Groceries", icon: "cart-outline", color: "#4", kind: "expense" },
-  { id: "health", name: "Health", icon: "heart-outline", color: "#5", kind: "expense" },
-  { id: "transport", name: "Transport", icon: "bus-outline", color: "#6", kind: "expense" },
+  { id: "housing", name: "Housing", icon: "home-outline", color: "#1" },
+  { id: "dining", name: "Dining", icon: "restaurant-outline", color: "#2" },
+  { id: "shopping", name: "Shopping", icon: "bag-outline", color: "#3" },
+  { id: "groceries", name: "Groceries", icon: "cart-outline", color: "#4" },
+  { id: "health", name: "Health", icon: "heart-outline", color: "#5" },
+  { id: "transport", name: "Transport", icon: "bus-outline", color: "#6" },
 ];
 
 describe("getPeriodRange", () => {
@@ -77,22 +78,42 @@ describe("getPeriodRange", () => {
   });
 });
 
-describe("summarize", () => {
-  it("sums income and expenses in range and ignores transfers", () => {
+describe("totalSpent", () => {
+  it("sums the spending in range", () => {
     const transactions = [
-      tx({ type: "income", amount: 240_000_00, date: at(10, 1) }),
-      tx({ type: "expense", amount: 450_00, date: at(10, 28) }),
-      tx({ type: "expense", amount: 1_250_50, date: at(10, 29, 20) }), // later today: included
-      tx({ type: "transfer", amount: 30_000_00, date: at(10, 2) }),
-      tx({ type: "expense", amount: 999_00, date: at(9, 31) }), // previous month
+      tx({ amount: 450_00, date: at(10, 28) }),
+      tx({ amount: 1_250_50, date: at(10, 29, 20) }), // later today: included
+      tx({ amount: 999_00, date: at(9, 31) }), // previous month
     ];
 
-    const totals = summarize(transactions, getPeriodRange("month", NOW));
-    expect(totals).toEqual({
-      income: 240_000_00,
-      expenses: 1_700_50,
-      net: 240_000_00 - 1_700_50,
+    expect(totalSpent(transactions, getPeriodRange("month", NOW))).toBe(1_700_50);
+  });
+});
+
+describe("getMonthlyLimitProgress", () => {
+  const transactions = [
+    tx({ amount: 6_000_00, date: at(10, 3) }),
+    tx({ amount: 9_000_00, date: at(9, 20) }), // last month: not counted
+  ];
+
+  it("compares this month's spending with the limit", () => {
+    expect(getMonthlyLimitProgress(10_000_00, transactions, NOW)).toEqual({
+      limit: 10_000_00,
+      spent: 6_000_00,
+      remaining: 4_000_00,
+      ratio: 0.6,
     });
+  });
+
+  it("goes negative once the limit is exceeded", () => {
+    expect(getMonthlyLimitProgress(5_000_00, transactions, NOW)).toMatchObject({
+      remaining: -1_000_00,
+      ratio: 1.2,
+    });
+  });
+
+  it("is null without a limit", () => {
+    expect(getMonthlyLimitProgress(null, transactions, NOW)).toBeNull();
   });
 });
 
@@ -129,13 +150,12 @@ describe("buildCategoryBreakdown", () => {
 
   it("keeps the top categories, folds the rest into Others, and sums to 100%", () => {
     const transactions = [
-      tx({ type: "expense", amount: 400, categoryId: "housing", date: at(10, 3) }),
-      tx({ type: "expense", amount: 180, categoryId: "dining", date: at(10, 4) }),
-      tx({ type: "expense", amount: 140, categoryId: "shopping", date: at(10, 5) }),
-      tx({ type: "expense", amount: 120, categoryId: "groceries", date: at(10, 6) }),
-      tx({ type: "expense", amount: 100, categoryId: "health", date: at(10, 7) }),
-      tx({ type: "expense", amount: 60, categoryId: "transport", date: at(10, 8) }),
-      tx({ type: "income", amount: 5000, categoryId: "salary", date: at(10, 1) }),
+      tx({ amount: 400, categoryId: "housing", date: at(10, 3) }),
+      tx({ amount: 180, categoryId: "dining", date: at(10, 4) }),
+      tx({ amount: 140, categoryId: "shopping", date: at(10, 5) }),
+      tx({ amount: 120, categoryId: "groceries", date: at(10, 6) }),
+      tx({ amount: 100, categoryId: "health", date: at(10, 7) }),
+      tx({ amount: 60, categoryId: "transport", date: at(10, 8) }),
     ];
 
     const { total, slices } = buildCategoryBreakdown(transactions, categories, range, {
@@ -161,15 +181,13 @@ describe("buildCategoryBreakdown", () => {
 });
 
 describe("buildSpendingSeries", () => {
-  it("sums expenses per 4-day slice of the month, ignoring income and transfers", () => {
+  it("sums spending per 4-day slice of the month", () => {
     const range = getPeriodRange("month", NOW);
     const transactions = [
-      tx({ type: "income", amount: 1000, date: at(10, 1, 10) }),
-      tx({ type: "expense", amount: 300, date: at(10, 6) }),
-      tx({ type: "expense", amount: 100, date: at(10, 8, 23) }),
-      tx({ type: "transfer", amount: 999, date: at(10, 7) }),
-      tx({ type: "expense", amount: 200, date: at(10, 29, 21) }), // later today
-      tx({ type: "expense", amount: 5000, date: at(9, 30) }), // previous month
+      tx({ amount: 300, date: at(10, 6) }),
+      tx({ amount: 100, date: at(10, 8, 23) }),
+      tx({ amount: 200, date: at(10, 29, 21) }), // later today
+      tx({ amount: 5000, date: at(9, 30) }), // previous month
     ];
 
     const series = buildSpendingSeries(transactions, "month", range);
@@ -188,7 +206,7 @@ describe("buildSpendingSeries", () => {
 
   it("has one point per elapsed day of the week", () => {
     const series = buildSpendingSeries(
-      [tx({ type: "expense", amount: 550, date: at(10, 28, 19) })],
+      [tx({ amount: 550, date: at(10, 28, 19) })],
       "week",
       getPeriodRange("week", NOW),
     );
@@ -201,8 +219,8 @@ describe("buildSpendingSeries", () => {
   it("has one point per month of the year so far", () => {
     const series = buildSpendingSeries(
       [
-        tx({ type: "expense", amount: 100, date: at(0, 15) }),
-        tx({ type: "expense", amount: 250, date: at(10, 3) }),
+        tx({ amount: 100, date: at(0, 15) }),
+        tx({ amount: 250, date: at(10, 3) }),
       ],
       "year",
       getPeriodRange("year", NOW),
@@ -215,7 +233,7 @@ describe("buildSpendingSeries", () => {
   it("returns at least two points on the first day of a period", () => {
     const firstOfMonth = new Date(2026, 10, 1, 9);
     const series = buildSpendingSeries(
-      [tx({ type: "expense", amount: 500, date: new Date(2026, 10, 1, 8).toISOString() })],
+      [tx({ amount: 500, date: new Date(2026, 10, 1, 8).toISOString() })],
       "month",
       getPeriodRange("month", firstOfMonth),
     );
@@ -233,9 +251,9 @@ describe("getBudgetProgress", () => {
       { id: "b2", categoryId: "shopping", limit: 500 },
     ];
     const transactions = [
-      tx({ type: "expense", amount: 900, categoryId: "dining", date: at(10, 10) }),
-      tx({ type: "expense", amount: 5000, categoryId: "dining", date: at(9, 10) }), // last month
-      tx({ type: "expense", amount: 600, categoryId: "shopping", date: at(10, 12) }),
+      tx({ amount: 900, categoryId: "dining", date: at(10, 10) }),
+      tx({ amount: 5000, categoryId: "dining", date: at(9, 10) }), // last month
+      tx({ amount: 600, categoryId: "shopping", date: at(10, 12) }),
     ];
 
     const progress = getBudgetProgress(budgets, transactions, NOW);

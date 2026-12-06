@@ -9,14 +9,13 @@ import { formatRelativeDay, formatTime } from "@/utils/date";
 const NOW = new Date(2026, 10, 29, 14, 0);
 
 const categories: Category[] = [
-  { id: "dining", name: "Dining", icon: "restaurant-outline", color: "#1", kind: "expense" },
-  { id: "salary", name: "Salary", icon: "briefcase-outline", color: "#2", kind: "income" },
+  { id: "dining", name: "Dining", icon: "restaurant-outline", color: "#1" },
+  { id: "housing", name: "Housing", icon: "home-outline", color: "#2" },
 ];
 
 function tx(id: string, overrides: Partial<Transaction>): Transaction {
   return {
     id,
-    type: "expense",
     amount: 45000,
     categoryId: "dining",
     accountId: "everyday",
@@ -29,22 +28,20 @@ function tx(id: string, overrides: Partial<Transaction>): Transaction {
 
 const transactions: Transaction[] = [
   tx("a", { merchant: "Starbucks Coffee", amount: 45000, date: new Date(2026, 10, 29, 10, 24).toISOString() }),
-  tx("b", { merchant: "Metro Transit", amount: 220000, isRecurring: true, categoryId: undefined, date: new Date(2026, 10, 29, 9, 10).toISOString() }),
+  tx("b", { merchant: "Metro Transit", amount: 220000, isRecurring: true, categoryId: "transport", date: new Date(2026, 10, 29, 9, 10).toISOString() }),
   tx("c", { merchant: "Swiggy", amount: 125000, note: "Team lunch", date: new Date(2026, 10, 28, 19, 45).toISOString() }),
-  tx("d", { type: "transfer", merchant: "Transfer to Savings", amount: 3000000, categoryId: undefined, toAccountId: "savings", date: new Date(2026, 10, 28, 9).toISOString() }),
-  tx("e", { type: "income", merchant: "Salary", amount: 5000000, categoryId: "salary", isRecurring: true, date: new Date(2026, 10, 22, 10).toISOString() }),
+  tx("d", { merchant: "Big Bazaar", amount: 300000, date: new Date(2026, 10, 28, 9).toISOString() }),
+  tx("e", { merchant: "Rent", amount: 5000000, categoryId: "housing", isRecurring: true, date: new Date(2026, 10, 22, 10).toISOString() }),
 ];
 
 const ids = (list: Transaction[]) => list.map((t) => t.id);
 
 describe("filterTransactions", () => {
-  it("filters by type and recurring flag", () => {
-    const run = (filter: "all" | "expense" | "income" | "recurring") =>
+  it("filters by the recurring flag", () => {
+    const run = (filter: "all" | "recurring") =>
       ids(filterTransactions(transactions, categories, { query: "", filter }));
 
     expect(run("all")).toEqual(["a", "b", "c", "d", "e"]);
-    expect(run("expense")).toEqual(["a", "b", "c"]);
-    expect(run("income")).toEqual(["e"]);
     expect(run("recurring")).toEqual(["b", "e"]);
   });
 
@@ -54,13 +51,13 @@ describe("filterTransactions", () => {
 
     expect(search("starbucks")).toEqual(["a"]);
     expect(search("team")).toEqual(["c"]);
-    expect(search("DINING")).toEqual(["a", "c"]);
+    expect(search("DINING")).toEqual(["a", "c", "d"]);
     expect(search("   ")).toEqual(["a", "b", "c", "d", "e"]);
   });
 
   it("combines search with the active filter", () => {
     expect(
-      ids(filterTransactions(transactions, categories, { query: "salary", filter: "expense" })),
+      ids(filterTransactions(transactions, categories, { query: "dining", filter: "recurring" })),
     ).toEqual([]);
   });
 });
@@ -74,12 +71,12 @@ describe("matchesSearch with amounts", () => {
 });
 
 describe("groupByDay", () => {
-  it("creates one section per day with the net of income and expenses", () => {
+  it("creates one section per day with the total spent", () => {
     const sections = groupByDay(transactions, NOW);
 
     expect(sections.map((s) => [s.title, s.total, ids(s.data)])).toEqual([
-      ["Today", -(45000 + 220000), ["a", "b"]],
-      ["Yesterday", -125000, ["c", "d"]], // transfer does not change the total
+      ["Today", 45000 + 220000, ["a", "b"]],
+      ["Yesterday", 125000 + 300000, ["c", "d"]],
       ["Sun, 22 Nov", 5000000, ["e"]],
     ]);
   });

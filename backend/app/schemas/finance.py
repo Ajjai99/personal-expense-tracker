@@ -2,15 +2,13 @@
 
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, ClassVar, Literal, Self
+from typing import Annotated, ClassVar, Self
 
 from pydantic import AfterValidator, AwareDatetime, Field, model_validator
 from pydantic.alias_generators import to_camel
 
 from app.schemas.common import MAX_AMOUNT_PAISE, ApiModel, Trimmed
 
-CategoryKind = Literal["expense", "income"]
-TransactionType = Literal["expense", "income", "transfer"]
 # Money in paise: a positive whole number.
 Paise = Annotated[int, Field(gt=0, le=MAX_AMOUNT_PAISE)]
 HexColor = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
@@ -32,7 +30,6 @@ class CategoryCreate(ApiModel):
     name: Annotated[str, Trimmed(50)]
     icon: Annotated[str, Trimmed(50)]
     color: HexColor
-    kind: CategoryKind
 
 
 class CategoryRead(CategoryCreate):
@@ -54,7 +51,7 @@ class _PartialUpdate(ApiModel):
 
 
 class CategoryUpdate(_PartialUpdate):
-    """Name, icon and colour can change; `kind` can't (existing transactions depend on it)."""
+    """Partial update of name, icon and colour."""
 
     _required_if_sent: ClassVar[tuple[str, ...]] = ("name", "icon", "color")
 
@@ -88,43 +85,24 @@ class AccountUpdate(_PartialUpdate):
 
 
 class TransactionCreate(ApiModel):
-    type: TransactionType
+    """An expense: every transaction is money spent."""
+
     amount: Paise
-    category_id: uuid.UUID | None = None
+    category_id: uuid.UUID
     account_id: uuid.UUID
-    to_account_id: uuid.UUID | None = None
     merchant: Annotated[str, Trimmed(120)]
     note: Annotated[str, Trimmed(500)] | None = None
     # Exposed as "date" to match the mobile app; must include a timezone offset.
     occurred_at: UtcDatetime = Field(alias="date")
     is_recurring: bool = False
 
-    @model_validator(mode="after")
-    def check_fields_match_type(self) -> Self:
-        """Same rule as the database CHECK constraint, but with a readable message."""
-        if self.type == "transfer":
-            if self.category_id is not None:
-                raise ValueError("Transfers cannot have a category.")
-            if self.to_account_id is None:
-                raise ValueError("Transfers need a destination account (toAccountId).")
-            if self.to_account_id == self.account_id:
-                raise ValueError("Transfers need two different accounts.")
-        else:
-            if self.category_id is None:
-                raise ValueError(f"A category is required for {self.type} transactions.")
-            if self.to_account_id is not None:
-                raise ValueError("Only transfers can have a destination account.")
-        return self
-
 
 class TransactionUpdate(ApiModel):
     """Partial update: only the fields sent are changed (the result is re-validated)."""
 
-    type: TransactionType | None = None
     amount: Paise | None = None
     category_id: uuid.UUID | None = None
     account_id: uuid.UUID | None = None
-    to_account_id: uuid.UUID | None = None
     merchant: Annotated[str, Trimmed(120)] | None = None
     note: Annotated[str, Trimmed(500)] | None = None
     occurred_at: UtcDatetime | None = Field(default=None, alias="date")
@@ -133,11 +111,9 @@ class TransactionUpdate(ApiModel):
 
 class TransactionRead(ApiModel):
     id: uuid.UUID
-    type: TransactionType
     amount: int
-    category_id: uuid.UUID | None
+    category_id: uuid.UUID
     account_id: uuid.UUID
-    to_account_id: uuid.UUID | None
     merchant: str
     note: str | None
     occurred_at: UtcDatetime = Field(alias="date")

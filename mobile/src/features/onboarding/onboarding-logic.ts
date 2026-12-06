@@ -3,22 +3,22 @@ import { paiseToInput } from "@/utils/rupee-input";
 
 /*
  * Pure rules for the welcome setup shown once after registering:
- * 1. monthly income + payday, 2. suggested budgets, 3. this month's salary.
+ * 1. monthly spending limit, 2. category budgets suggested from it.
  */
 
 /**
- * Share of monthly income suggested as a budget per category (by name), a
- * simple guide that leaves 30% unbudgeted for savings. Users can change or
- * untick every suggestion.
+ * Share of the monthly spending limit suggested as a budget per category (by
+ * name). Leaves 5% unassigned for everything else. Users can change or untick
+ * every suggestion.
  */
 export const BUDGET_SHARE_BY_CATEGORY: Record<string, number> = {
-  Housing: 0.3,
-  Groceries: 0.1,
-  Dining: 0.08,
-  Shopping: 0.07,
-  Transport: 0.06,
-  Entertainment: 0.05,
-  Health: 0.04,
+  Housing: 0.4,
+  Groceries: 0.15,
+  Dining: 0.1,
+  Shopping: 0.1,
+  Transport: 0.08,
+  Entertainment: 0.07,
+  Health: 0.05,
 };
 
 /** Suggestions are rounded to a friendly ₹100. */
@@ -29,7 +29,7 @@ export interface BudgetSuggestion {
   name: string;
   icon: IconName;
   color: string;
-  /** Share of income used for the suggestion, if any (e.g. 0.1 = 10%). */
+  /** Share of the monthly limit used for the suggestion, if any (e.g. 0.1 = 10%). */
   share: number | null;
   /** Editable limit in rupees as typed ("5000"); empty when there's no suggestion. */
   limitText: string;
@@ -44,23 +44,23 @@ export function roundSuggestion(paise: Paise): Paise {
 }
 
 /**
- * One row per expense category that has no budget yet. With a known income,
- * categories in the guide come pre-filled and ticked; everything else starts
- * empty and unticked for the user to fill in.
+ * One row per category that has no budget yet. With a monthly limit, categories
+ * in the guide come pre-filled and ticked; everything else starts empty and
+ * unticked for the user to fill in.
  */
 export function suggestBudgets(
   categories: Category[],
   existingBudgets: Budget[],
-  monthlyIncome: Paise | null,
+  monthlyLimit: Paise | null,
 ): BudgetSuggestion[] {
   const budgeted = new Set(existingBudgets.map((b) => b.categoryId));
 
   return categories
-    .filter((c) => c.kind === "expense" && !budgeted.has(c.id))
+    .filter((c) => !budgeted.has(c.id))
     .map((category) => {
       const share = BUDGET_SHARE_BY_CATEGORY[category.name] ?? null;
       const suggested =
-        monthlyIncome !== null && share !== null ? roundSuggestion(monthlyIncome * share) : null;
+        monthlyLimit !== null && share !== null ? roundSuggestion(monthlyLimit * share) : null;
       return {
         categoryId: category.id,
         name: category.name,
@@ -78,8 +78,8 @@ export function suggestBudgets(
 
 /**
  * Combines fresh suggestions (e.g. after the user went back and changed their
- * income) with the rows they already worked on: rows the user edited keep
- * their values; untouched rows take the new suggestion.
+ * monthly limit) with the rows they already worked on: rows the user edited
+ * keep their values; untouched rows take the new suggestion.
  */
 export function mergeSuggestions(
   previous: BudgetSuggestion[],
@@ -90,23 +90,4 @@ export function mergeSuggestions(
     const earlier = previousById.get(row.categoryId);
     return earlier?.edited ? earlier : row;
   });
-}
-
-/** "1st", "2nd", "3rd", "11th", "21st"…; 31 reads as "Last day". */
-export function paydayLabel(day: number): string {
-  if (day === 31) return "Last day of the month";
-  const mod100 = day % 100;
-  const suffix =
-    mod100 >= 11 && mod100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[day % 10] ?? "th");
-  return `${day}${suffix} of the month`;
-}
-
-/**
- * When this month's salary arrives(d): the payday in the current month,
- * clamped to its length (31 → 30 Nov). Returns null if it's still ahead.
- */
-export function salaryDateThisMonth(payday: number, now: Date): Date | null {
-  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const date = new Date(now.getFullYear(), now.getMonth(), Math.min(payday, lastDay), 9, 0);
-  return date <= now ? date : null;
 }

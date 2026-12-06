@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import FormSheet from "@/components/ui/form-sheet";
 import IconInput from "@/components/ui/icon-input";
-import SegmentedControl, { type SegmentOption } from "@/components/ui/segmented-control";
 import { toApiError } from "@/services/api-error";
 import { useFinanceStore } from "@/store/finance-store";
 import { Colors, FontSize, Radius, Spacing } from "@/theme";
@@ -12,19 +11,10 @@ import type { Category, IconName } from "@/types/finance";
 
 import { CATEGORY_COLORS, CATEGORY_ICONS, NAME_MAX_LENGTH, validateName } from "../manage-logic";
 
-type Kind = Category["kind"];
-
-const KIND_OPTIONS: SegmentOption<Kind>[] = [
-  { label: "Expense", value: "expense" },
-  { label: "Income", value: "income" },
-];
-
 interface CategoryFormSheetProps {
   visible: boolean;
   /** The category being edited, or undefined to create a new one. */
   category?: Category;
-  /** Kind preselected for a new category. */
-  initialKind?: Kind;
   onClose: () => void;
   /** Called after a successful save (with the new/updated category). */
   onSaved?: (category: Category) => void;
@@ -33,13 +23,12 @@ interface CategoryFormSheetProps {
 }
 
 /**
- * Create / edit a category: name, expense/income (new only), icon and colour.
+ * Create / edit a category: name, icon and colour.
  * Render with a fresh `key` each time it opens so the fields start from `category`.
  */
 export default function CategoryFormSheet({
   visible,
   category,
-  initialKind = "expense",
   onClose,
   onSaved,
   onDelete,
@@ -48,7 +37,6 @@ export default function CategoryFormSheet({
   const editCategory = useFinanceStore((state) => state.editCategory);
 
   const [name, setName] = useState(category?.name ?? "");
-  const [kind, setKind] = useState<Kind>(category?.kind ?? initialKind);
   const [icon, setIcon] = useState<IconName>(category?.icon ?? CATEGORY_ICONS[0]);
   const [color, setColor] = useState(category?.color ?? CATEGORY_COLORS[0]);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +59,7 @@ export default function CategoryFormSheet({
         await editCategory(category.id, values);
         saved = { ...category, ...values };
       } else {
-        saved = await addCategory({ ...values, kind });
+        saved = await addCategory(values);
       }
       onSaved?.(saved);
       onClose();
@@ -115,11 +103,6 @@ export default function CategoryFormSheet({
         maxLength={NAME_MAX_LENGTH}
         autoCapitalize="words"
       />
-
-      {/* Kind can only be chosen when creating; transactions depend on it afterwards. */}
-      {!category && (
-        <SegmentedControl size="sm" options={KIND_OPTIONS} value={kind} onChange={setKind} />
-      )}
 
       <View style={styles.section}>
         <Text style={styles.label}>Icon</Text>

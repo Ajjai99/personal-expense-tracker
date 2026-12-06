@@ -7,7 +7,7 @@ is lost and totals stay correct.
 
 import uuid
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
@@ -32,19 +32,18 @@ async def create_category(
 ) -> Category:
     position = await next_position(session, Category, user_id)
     category = Category(user_id=user_id, position=position, **data.model_dump())
-    await add_unique(session, category, _category_taken(data.kind, data.name))
+    await add_unique(session, category, _category_taken(data.name))
     return category
 
 
 async def update_category(
     session: AsyncSession, user_id: uuid.UUID, category_id: uuid.UUID, changes: CategoryUpdate
 ) -> Category:
-    """Renames / re-styles a category. Its kind (expense/income) can't change,
-    because existing transactions depend on it."""
+    """Renames / re-styles a category."""
     category = await _get_category(session, user_id, category_id)
     for field, value in changes.model_dump(exclude_unset=True).items():
         setattr(category, field, value)
-    await commit_unique(session, _category_taken(category.kind, category.name))
+    await commit_unique(session, _category_taken(category.name))
     return category
 
 
@@ -54,12 +53,10 @@ async def delete_category(
     category = await _get_category(session, user_id, category_id)
 
     remaining = await session.scalar(
-        select(func.count())
-        .select_from(Category)
-        .where(Category.user_id == user_id, Category.kind == category.kind)
+        select(func.count()).select_from(Category).where(Category.user_id == user_id)
     )
     if remaining == 1:
-        raise ConflictError(f"You need at least one {category.kind} category.")
+        raise ConflictError("You need at least one category.")
 
     used_by = await session.scalar(
         select(func.count()).select_from(Transaction).where(Transaction.category_id == category.id)
@@ -68,10 +65,6 @@ async def delete_category(
         target = await _move_target(
             session, user_id, Category, category.id, move_to, used_by, category.name, "category"
         )
-        if target.kind != category.kind:
-            raise ValidationFailedError(
-                f"Choose another {category.kind} category to move the transactions to."
-            )
         await session.execute(
             update(Transaction)
             .where(Transaction.category_id == category.id)
@@ -122,26 +115,17 @@ async def delete_account(
     if remaining == 1:
         raise ConflictError("You need at least one account.")
 
-    uses_account = or_(
-        Transaction.account_id == account.id, Transaction.to_account_id == account.id
-    )
     used_by = await session.scalar(
-        select(func.count()).select_from(Transaction).where(uses_account)
+        select(func.count()).select_from(Transaction).where(Transaction.account_id == account.id)
     )
     if used_by:
         target = await _move_target(
             session, user_id, Account, account.id, move_to, used_by, account.name, "account"
         )
-        await _ensure_no_transfers_between(session, account, target)
         await session.execute(
             update(Transaction)
             .where(Transaction.account_id == account.id)
             .values(account_id=target.id)
-        )
-        await session.execute(
-            update(Transaction)
-            .where(Transaction.to_account_id == account.id)
-            .values(to_account_id=target.id)
         )
 
     await session.delete(account)
@@ -189,31 +173,8 @@ async def _move_target[T: (Category, Account)](
     return target
 
 
-async def _ensure_no_transfers_between(
-    session: AsyncSession, account: Account, target: Account
-) -> None:
-    """Merging two accounts would turn transfers between them into
-    "from X to X", which isn't a real transfer, so that is refused."""
-    between = await session.scalar(
-        select(func.count())
-        .select_from(Transaction)
-        .where(
-            or_(
-                (Transaction.account_id == account.id) & (Transaction.to_account_id == target.id),
-                (Transaction.account_id == target.id) & (Transaction.to_account_id == account.id),
-            )
-        )
-    )
-    if between:
-        raise ConflictError(
-            f'{plural(between, "transfer")} between "{account.name}" and "{target.name}" '
-            "can't be merged into one account. Delete those transfers first, "
-            "or choose a different account."
-        )
-
-
-def _category_taken(kind: str, name: str) -> str:
-    return f'You already have an {kind} category named "{name}".'
+def _category_taken(name: str) -> str:
+    return f'You already have a category named "{name}".'
 
 
 def _account_taken(name: str) -> str:

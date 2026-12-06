@@ -53,8 +53,7 @@ export function fromApiAccount(account: ApiAccount): Account {
 // --- Categories ---------------------------------------------------------------
 
 export type CategoryInput = Omit<Category, "id">;
-/** Kind can't change after creation (existing transactions depend on it). */
-export type CategoryChanges = Partial<Omit<CategoryInput, "kind">>;
+export type CategoryChanges = Partial<CategoryInput>;
 
 export async function fetchCategories(): Promise<Category[]> {
   const { data } = await api.get<Category[]>("/categories");
@@ -154,8 +153,7 @@ export async function createTransaction(input: NewTransaction): Promise<Transact
 }
 
 /**
- * Partial update. To clear an optional field (e.g. the category when turning an
- * expense into a transfer), pass `null` explicitly; `undefined` fields are not sent.
+ * Partial update. To clear the note, pass `null` explicitly; `undefined` fields are not sent.
  */
 export async function updateTransaction(
   id: string,

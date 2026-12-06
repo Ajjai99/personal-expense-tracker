@@ -105,24 +105,13 @@ export function isInRange(transaction: Transaction, range: DateRange): boolean {
 // Totals
 // ---------------------------------------------------------------------------
 
-export interface Totals {
-  income: Paise;
-  expenses: Paise;
-  /** income - expenses. Transfers between own accounts are excluded. */
-  net: Paise;
-}
-
-export function summarize(transactions: Transaction[], range: DateRange): Totals {
-  let income = 0;
-  let expenses = 0;
-
+/** Total spent in the range. Every transaction is an expense. */
+export function totalSpent(transactions: Transaction[], range: DateRange): Paise {
+  let spent = 0;
   for (const tx of transactions) {
-    if (!isInRange(tx, range)) continue;
-    if (tx.type === "income") income += tx.amount;
-    else if (tx.type === "expense") expenses += tx.amount;
+    if (isInRange(tx, range)) spent += tx.amount;
   }
-
-  return { income, expenses, net: income - expenses };
+  return spent;
 }
 
 /** Whole-number percent change, or null when there is no meaningful baseline. */
@@ -197,7 +186,7 @@ function getBuckets(period: Period, range: DateRange): Bucket[] {
 }
 
 /**
- * Total spent (expenses only) in each time slice of the period, oldest first,
+ * Total spent in each time slice of the period, oldest first,
  * so every expense shows up as a rise at the time it happened.
  * Always returns at least two points, because a line needs two.
  */
@@ -208,7 +197,7 @@ export function buildSpendingSeries(
 ): SeriesPoint[] {
   const points = getBuckets(period, range).map((bucket) => ({
     label: bucket.label,
-    value: summarize(transactions, bucket).expenses,
+    value: totalSpent(transactions, bucket),
   }));
 
   // On the first day of a period there is only one slice: start the line at zero.
@@ -269,16 +258,15 @@ export function buildCategoryBreakdown(
   const totals = new Map<string, number>();
 
   for (const tx of transactions) {
-    if (tx.type !== "expense" || !isInRange(tx, range)) continue;
-    const key = tx.categoryId ?? OTHERS_SLICE_ID;
-    totals.set(key, (totals.get(key) ?? 0) + tx.amount);
+    if (!isInRange(tx, range)) continue;
+    totals.set(tx.categoryId, (totals.get(tx.categoryId) ?? 0) + tx.amount);
   }
 
   const categoryById = new Map(categories.map((category) => [category.id, category]));
   const sorted = [...totals.entries()].sort((a, b) => b[1] - a[1]);
 
   // Keep the top N named categories; fold the rest into "Others".
-  const top = sorted.slice(0, maxSlices).filter(([id]) => id !== OTHERS_SLICE_ID);
+  const top = sorted.slice(0, maxSlices);
   const othersAmount = sorted
     .filter(([id]) => !top.some(([topId]) => topId === id))
     .reduce((sum, [, amount]) => sum + amount, 0);
@@ -331,7 +319,7 @@ export function getBudgetProgress(
   const spentByCategory = new Map<string, number>();
 
   for (const tx of transactions) {
-    if (tx.type !== "expense" || !tx.categoryId || !isInRange(tx, range)) continue;
+    if (!isInRange(tx, range)) continue;
     spentByCategory.set(tx.categoryId, (spentByCategory.get(tx.categoryId) ?? 0) + tx.amount);
   }
 
@@ -339,4 +327,24 @@ export function getBudgetProgress(
     const spent = spentByCategory.get(budget.categoryId) ?? 0;
     return { budget, spent, onTrack: spent <= budget.limit };
   });
+}
+
+export interface MonthlyLimitProgress {
+  limit: Paise;
+  spent: Paise;
+  /** limit - spent; negative once the limit is exceeded. */
+  remaining: Paise;
+  /** spent / limit, 0–1+ (above 1 when over the limit). */
+  ratio: number;
+}
+
+/** This calendar month's spending against the user's overall monthly limit, if one is set. */
+export function getMonthlyLimitProgress(
+  limit: Paise | null,
+  transactions: Transaction[],
+  now: Date,
+): MonthlyLimitProgress | null {
+  if (limit === null || limit <= 0) return null;
+  const spent = totalSpent(transactions, { start: startOfMonth(now), end: endOfDay(now) });
+  return { limit, spent, remaining: limit - spent, ratio: spent / limit };
 }

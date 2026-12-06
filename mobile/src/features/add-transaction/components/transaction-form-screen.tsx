@@ -9,19 +9,17 @@ import DatePickerSheet from "@/components/ui/date-picker-sheet";
 import FormError from "@/components/ui/form-error";
 import GradientButton from "@/components/ui/gradient-button";
 import OptionSheet from "@/components/ui/option-sheet";
-import SegmentedControl, { type SegmentOption } from "@/components/ui/segmented-control";
 import { toApiError } from "@/services/api-error";
 import { showDialog } from "@/store/dialog-store";
 import { useFinanceStore } from "@/store/finance-store";
 import { useToastStore } from "@/store/toast-store";
 import { Colors, FontSize, Spacing } from "@/theme";
-import type { Transaction, TransactionType } from "@/types/finance";
+import type { Transaction } from "@/types/finance";
 import { startOfDay } from "@/utils/date";
 
 import {
   buildNewTransaction,
   canSubmitTransaction,
-  categoriesForType,
   createInitialFormState,
   formatAccountLabel,
   formatSelectedDate,
@@ -35,26 +33,8 @@ import CategoryPicker from "./category-picker";
 import FormRow from "./form-row";
 import QuickActions from "./quick-actions";
 
-const TYPE_OPTIONS: SegmentOption<TransactionType>[] = [
-  { label: "Expense", value: "expense", icon: "arrow-down" },
-  { label: "Income", value: "income", icon: "arrow-up" },
-  { label: "Transfer", value: "transfer", icon: "swap-horizontal" },
-];
-
-/** Screen title (and submit button text when adding) per type. */
-const ADD_TITLES: Record<TransactionType, string> = {
-  expense: "Add Expense",
-  income: "Add Income",
-  transfer: "Add Transfer",
-};
-const EDIT_TITLES: Record<TransactionType, string> = {
-  expense: "Edit Expense",
-  income: "Edit Income",
-  transfer: "Edit Transfer",
-};
-
 /** Which picker is open, if any. */
-type OpenSheet = "account" | "toAccount" | "date" | null;
+type OpenSheet = "account" | "date" | null;
 
 interface TransactionFormScreenProps {
   /** The transaction to edit; omit to add a new one. */
@@ -62,7 +42,7 @@ interface TransactionFormScreenProps {
 }
 
 /**
- * Add or edit an expense, income or transfer.
+ * Add or edit an expense.
  * - Add: opened by the tab bar's + button.
  * - Edit: opened by tapping a row in Activity; has a delete button and
  *   returns to Activity with a confirmation after saving or deleting.
@@ -85,16 +65,14 @@ export default function TransactionFormScreen({ transaction }: TransactionFormSc
   const [today] = useState(() => startOfDay(new Date()));
   const [form, dispatch] = useReducer(transactionFormReducer, undefined, () =>
     transaction
-      ? formStateFromTransaction(transaction, accounts, categories)
+      ? formStateFromTransaction(transaction, categories)
       : createInitialFormState(accounts, today),
   );
   const [openSheet, setOpenSheet] = useState<OpenSheet>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const isTransfer = form.type === "transfer";
   const account = accounts.find((a) => a.id === form.accountId);
-  const toAccount = accounts.find((a) => a.id === form.toAccountId);
   const canSubmit = canSubmitTransaction(form, categories, accounts);
 
   const accountOptions = accounts.map((a) => ({ value: a.id, label: formatAccountLabel(a) }));
@@ -108,13 +86,12 @@ export default function TransactionFormScreen({ transaction }: TransactionFormSc
     try {
       const input = buildNewTransaction(form, {
         categories,
-        accounts,
         now: new Date(),
         originalDate: transaction ? new Date(transaction.date) : undefined,
       });
       if (transaction) {
         await updateTransaction(transaction.id, input);
-        showToast("Transaction updated");
+        showToast("Expense updated");
       } else {
         await addTransaction(input);
       }
@@ -128,7 +105,7 @@ export default function TransactionFormScreen({ transaction }: TransactionFormSc
   /** Edit only: confirm, delete, and return to Activity. */
   function confirmDelete() {
     if (!transaction) return;
-    showDialog(transaction.merchant, "Delete this transaction? This can't be undone.", [
+    showDialog(transaction.merchant, "Delete this expense? This can't be undone.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -136,7 +113,7 @@ export default function TransactionFormScreen({ transaction }: TransactionFormSc
         onPress: () => {
           deleteTransaction(transaction.id)
             .then(() => {
-              showToast("Transaction deleted");
+              showToast("Expense deleted");
               goBack();
             })
             .catch((error) => setSaveError(toApiError(error).message));
@@ -152,13 +129,13 @@ export default function TransactionFormScreen({ transaction }: TransactionFormSc
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
       <ScreenHeader
-        title={(isEditing ? EDIT_TITLES : ADD_TITLES)[form.type]}
+        title={isEditing ? "Edit Expense" : "Add Expense"}
         onBack={goBack}
         right={
           isEditing ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Delete transaction"
+              accessibilityLabel="Delete expense"
               hitSlop={10}
               onPress={confirmDelete}
             >
@@ -176,42 +153,23 @@ export default function TransactionFormScreen({ transaction }: TransactionFormSc
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
-        <SegmentedControl
-          size="sm"
-          options={TYPE_OPTIONS}
-          value={form.type}
-          onChange={(value) => dispatch({ type: "setType", value, categories })}
-        />
-
         <AmountDisplay value={form.amount} />
 
-        {/* Scan/voice/upload only make sense when starting a new transaction. */}
+        {/* Scan/voice/upload only make sense when starting a new expense. */}
         {!isEditing && <QuickActions onPress={handleQuickAction} />}
 
-        {/* Transfers pick a destination account instead of a category. */}
-        {isTransfer ? (
-          <FormRow
-            icon="arrow-forward-circle-outline"
-            label="To"
-            value={formatAccountLabel(toAccount)}
-            onPress={() => setOpenSheet("toAccount")}
-          />
-        ) : (
-          <CategoryPicker
-            categories={categoriesForType(categories, form.type)}
-            selectedId={form.categoryId}
-            onSelect={(categoryId) => dispatch({ type: "selectCategory", categoryId })}
-            // Opens Manage Categories with the "New category" form for this type.
-            onCreate={() =>
-              router.push({ pathname: "/categories", params: { create: form.type } })
-            }
-          />
-        )}
+        <CategoryPicker
+          categories={categories}
+          selectedId={form.categoryId}
+          onSelect={(categoryId) => dispatch({ type: "selectCategory", categoryId })}
+          // Opens Manage Categories with the "New category" form open.
+          onCreate={() => router.push({ pathname: "/categories", params: { create: "1" } })}
+        />
 
         <View style={styles.rows}>
           <FormRow
             icon="wallet-outline"
-            label={isTransfer ? "From" : "Account"}
+            label="Account"
             value={formatAccountLabel(account)}
             onPress={() => setOpenSheet("account")}
           />
@@ -233,7 +191,7 @@ export default function TransactionFormScreen({ transaction }: TransactionFormSc
               maxLength={NOTE_MAX_LENGTH}
             />
           </FormRow>
-          {/* A label for regular payments (rent, salary, subscriptions); it doesn't auto-repeat. */}
+          {/* A label for regular payments (rent, subscriptions); it doesn't auto-repeat. */}
           <FormRow icon="repeat-outline" label="Recurring">
             <View style={styles.switchSpacer} />
             <Switch
@@ -254,7 +212,7 @@ export default function TransactionFormScreen({ transaction }: TransactionFormSc
         />
         <FormError message={saveError} />
         <GradientButton
-          label={isEditing ? "Save changes" : ADD_TITLES[form.type]}
+          label={isEditing ? "Save changes" : "Add Expense"}
           onPress={() => void handleSubmit()}
           disabled={!canSubmit}
           loading={isSaving}
@@ -264,18 +222,10 @@ export default function TransactionFormScreen({ transaction }: TransactionFormSc
       {/* Pickers (only one is visible at a time) */}
       <OptionSheet
         visible={openSheet === "account"}
-        title={isTransfer ? "From account" : "Account"}
+        title="Account"
         options={accountOptions}
         selected={form.accountId}
         onSelect={(accountId) => dispatch({ type: "setAccount", accountId })}
-        onClose={closeSheet}
-      />
-      <OptionSheet
-        visible={openSheet === "toAccount"}
-        title="To account"
-        options={accountOptions.filter((option) => option.value !== form.accountId)}
-        selected={form.toAccountId}
-        onSelect={(accountId) => dispatch({ type: "setToAccount", accountId })}
         onClose={closeSheet}
       />
       <DatePickerSheet

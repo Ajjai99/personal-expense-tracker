@@ -16,11 +16,6 @@ export function formatMoney(amount: Paise): string {
   return `${sign}₹${inrFormatter.format(paiseToRupees(Math.abs(amount)))}`;
 }
 
-/** Like `formatMoney`, but always prefixes "+" for positive values (e.g. "+₹50,000"). */
-export function formatSignedMoney(amount: Paise): string {
-  return amount > 0 ? `+${formatMoney(amount)}` : formatMoney(amount);
-}
-
 /**
  * Short rupee amounts for tight spaces such as chart labels, using Indian
  * units: ₹850, ₹1.2k, ₹45k, ₹1.5L (lakh), ₹2.3Cr (crore).

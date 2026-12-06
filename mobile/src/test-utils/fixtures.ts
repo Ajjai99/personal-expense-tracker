@@ -12,17 +12,14 @@ export const testUser: User = {
   name: "Ajjai",
   email: "ajjai@example.com",
   createdAt: "2026-11-01T00:00:00Z",
-  monthlyIncome: null,
-  payday: null,
+  monthlyLimit: null,
   onboardingCompleted: true,
 };
 
 export const testCategories: Category[] = [
-  { id: "dining", name: "Dining", icon: "restaurant-outline", color: "#A855F7", kind: "expense" },
-  { id: "groceries", name: "Groceries", icon: "cart-outline", color: "#24C9A0", kind: "expense" },
-  { id: "health", name: "Health", icon: "heart-outline", color: "#FB7185", kind: "expense" },
-  { id: "salary", name: "Salary", icon: "briefcase-outline", color: "#16D69A", kind: "income" },
-  { id: "freelance", name: "Freelance", icon: "laptop-outline", color: "#16D69A", kind: "income" },
+  { id: "dining", name: "Dining", icon: "restaurant-outline", color: "#A855F7" },
+  { id: "groceries", name: "Groceries", icon: "cart-outline", color: "#24C9A0" },
+  { id: "health", name: "Health", icon: "heart-outline", color: "#FB7185" },
 ];
 
 export const testAccounts: Account[] = [
@@ -40,7 +37,6 @@ export function makeTransaction(overrides: Partial<Transaction> = {}): Transacti
   counter += 1;
   return {
     id: `tx-${counter}`,
-    type: "expense",
     amount: 45000,
     categoryId: "dining",
     accountId: "everyday",

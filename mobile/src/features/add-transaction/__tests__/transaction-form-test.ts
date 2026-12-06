@@ -14,8 +14,8 @@ import {
 import type { Account, Category } from "@/types/finance";
 
 const categories: Category[] = [
-  { id: "dining", name: "Dining", icon: "restaurant-outline", color: "#1", kind: "expense" },
-  { id: "salary", name: "Salary", icon: "briefcase-outline", color: "#2", kind: "income" },
+  { id: "dining", name: "Dining", icon: "restaurant-outline", color: "#1" },
+  { id: "health", name: "Health", icon: "heart-outline", color: "#2" },
 ];
 const accounts: Account[] = [
   { id: "everyday", name: "Everyday", mask: "4021" },
@@ -33,13 +33,11 @@ const keys = (digits: string): TransactionFormAction[] =>
   [...digits].map((key) => ({ type: "pressKey", key }) as TransactionFormAction);
 
 describe("transactionFormReducer", () => {
-  it("starts as an empty expense from the first account to the second", () => {
+  it("starts as an empty expense paid from the first account", () => {
     expect(initial).toEqual({
-      type: "expense",
       amount: "",
       categoryId: undefined,
       accountId: "everyday",
-      toAccountId: "savings",
       date: TODAY,
       note: "",
       isRecurring: false,
@@ -51,25 +49,13 @@ describe("transactionFormReducer", () => {
     expect(run(...keys("450"), { type: "clearAmount" }).amount).toBe("");
   });
 
-  it("drops a category that doesn't fit the new type", () => {
+  it("changes the category and the account", () => {
     const state = run(
       { type: "selectCategory", categoryId: "dining" },
-      { type: "setType", value: "income", categories },
+      { type: "selectCategory", categoryId: "health" },
+      { type: "setAccount", accountId: "cash" },
     );
-    expect(state.categoryId).toBeUndefined();
-  });
-
-  it("keeps a category that still fits", () => {
-    const state = run(
-      { type: "selectCategory", categoryId: "dining" },
-      { type: "setType", value: "expense", categories },
-    );
-    expect(state.categoryId).toBe("dining");
-  });
-
-  it("swaps accounts when the source is set to the current destination", () => {
-    const state = run({ type: "setAccount", accountId: "savings" });
-    expect(state).toMatchObject({ accountId: "savings", toAccountId: "everyday" });
+    expect(state).toMatchObject({ categoryId: "health", accountId: "cash" });
   });
 });
 
@@ -77,26 +63,22 @@ describe("canSubmitTransaction", () => {
   const check = (state: TransactionFormState) =>
     canSubmitTransaction(state, categories, accounts);
 
-  it("needs an amount above zero and a matching category", () => {
+  it("needs an amount above zero and a category", () => {
     expect(check(initial)).toBe(false);
     expect(check(run(...keys("0")))).toBe(false);
     expect(check(run(...keys("100")))).toBe(false);
     expect(check(run(...keys("100"), { type: "selectCategory", categoryId: "dining" }))).toBe(true);
   });
 
-  it("rejects a category of the wrong kind", () => {
-    expect(check(run(...keys("100"), { type: "selectCategory", categoryId: "salary" }))).toBe(false);
-  });
-
-  it("allows transfers without a category but with two different accounts", () => {
-    const transfer = run({ type: "setType", value: "transfer", categories }, ...keys("100"));
-    expect(check(transfer)).toBe(true);
-    expect(check({ ...transfer, toAccountId: transfer.accountId })).toBe(false);
+  it("rejects a category or account that no longer exists", () => {
+    const ready = run(...keys("100"), { type: "selectCategory", categoryId: "dining" });
+    expect(check({ ...ready, categoryId: "deleted" })).toBe(false);
+    expect(check({ ...ready, accountId: "closed" })).toBe(false);
   });
 });
 
 describe("buildNewTransaction", () => {
-  const context = { categories, accounts, now: NOW };
+  const context = { categories, now: NOW };
 
   it("uses the note as the title and doesn't repeat it", () => {
     const state = run(
@@ -105,11 +87,9 @@ describe("buildNewTransaction", () => {
       { type: "setNote", note: "  Morning coffee " },
     );
     expect(buildNewTransaction(state, context)).toEqual({
-      type: "expense",
       amount: 45000,
       categoryId: "dining",
       accountId: "everyday",
-      toAccountId: undefined,
       merchant: "Morning coffee",
       note: undefined,
       date: new Date(2026, 10, 29, 14, 30, 15).toISOString(),
@@ -129,20 +109,6 @@ describe("buildNewTransaction", () => {
   it("falls back to the category name without a note", () => {
     const state = run(...keys("99"), { type: "selectCategory", categoryId: "dining" });
     expect(buildNewTransaction(state, context).merchant).toBe("Dining");
-  });
-
-  it("titles transfers by destination and omits the category", () => {
-    const state = run(
-      { type: "selectCategory", categoryId: "dining" },
-      { type: "setType", value: "transfer", categories },
-      ...keys("2500"),
-    );
-    expect(buildNewTransaction(state, context)).toMatchObject({
-      type: "transfer",
-      categoryId: undefined,
-      toAccountId: "savings",
-      merchant: "Transfer to Savings",
-    });
   });
 
   it("dates new entries on the chosen day at the current time", () => {
@@ -189,16 +155,13 @@ describe("editing", () => {
 
   it("pre-fills the form, showing a typed title in the Note field", () => {
     const state = formStateFromTransaction(
-      { ...base, type: "expense", categoryId: "dining", merchant: "Team lunch" },
-      accounts,
+      { ...base, categoryId: "dining", merchant: "Team lunch" },
       categories,
     );
     expect(state).toEqual({
-      type: "expense",
       amount: "450.50",
       categoryId: "dining",
       accountId: "everyday",
-      toAccountId: "savings",
       date: new Date(2026, 9, 5),
       note: "Team lunch",
       isRecurring: true,
@@ -207,28 +170,25 @@ describe("editing", () => {
 
   it("leaves Note empty when the title is just the category name", () => {
     const state = formStateFromTransaction(
-      { ...base, type: "income", categoryId: "salary", merchant: "Salary" },
-      accounts,
+      { ...base, categoryId: "health", merchant: "Health" },
       categories,
     );
     expect(state.note).toBe("");
   });
 
   it("round-trips: saving an untouched form changes nothing", () => {
-    const original = { ...base, type: "expense" as const, categoryId: "dining", merchant: "Team lunch" };
-    const saved = buildNewTransaction(formStateFromTransaction(original, accounts, categories), {
+    const original = { ...base, categoryId: "dining", merchant: "Team lunch" };
+    const saved = buildNewTransaction(formStateFromTransaction(original, categories), {
       categories,
-      accounts,
       now: NOW,
       originalDate: new Date(original.date),
     });
     const { id: _id, ...unchanged } = original;
-    expect(saved).toEqual({ ...unchanged, toAccountId: undefined, note: undefined });
+    expect(saved).toEqual({ ...unchanged, note: undefined });
   });
 
-  it("sends null for cleared optional fields", () => {
+  it("sends null for a cleared note", () => {
     const payload = toUpdatePayload({
-      type: "expense",
       amount: 100,
       categoryId: "dining",
       accountId: "everyday",
@@ -236,6 +196,6 @@ describe("editing", () => {
       date: NOW.toISOString(),
       isRecurring: false,
     });
-    expect(payload).toMatchObject({ toAccountId: null, note: null, categoryId: "dining" });
+    expect(payload).toMatchObject({ note: null, categoryId: "dining" });
   });
 });

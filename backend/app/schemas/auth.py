@@ -38,9 +38,8 @@ class ProfileUpdate(ApiModel):
     name: Annotated[str, Trimmed(100)] | None = None
     email: NormalizedEmail | None = Field(default=None, max_length=254)
     current_password: str | None = Field(default=None, max_length=PASSWORD_MAX_LENGTH)
-    # Send null to clear. Paise, e.g. 5000000 = ₹50,000 a month.
-    monthly_income: int | None = Field(default=None, gt=0, le=MAX_AMOUNT_PAISE)
-    payday: int | None = Field(default=None, ge=1, le=31)
+    # Overall monthly spending limit. Send null to clear. Paise, e.g. 3000000 = ₹30,000.
+    monthly_limit: int | None = Field(default=None, gt=0, le=MAX_AMOUNT_PAISE)
     # Only `true` is meaningful: marks the welcome setup as done (finished or skipped).
     onboarding_completed: Literal[True] | None = None
 
@@ -78,8 +77,7 @@ class UserRead(ApiModel):
     name: str
     email: str
     created_at: datetime
-    monthly_income: int | None
-    payday: int | None
+    monthly_limit: int | None
     # True once the welcome setup was finished or skipped.
     onboarding_completed: bool
 
@@ -93,8 +91,7 @@ class UserRead(ApiModel):
                 "name": value.name,
                 "email": value.email,
                 "created_at": value.created_at,
-                "monthly_income": value.monthly_income,
-                "payday": value.payday,
+                "monthly_limit": value.monthly_limit,
                 "onboarding_completed": value.onboarding_completed_at is not None,
             }
         return value
