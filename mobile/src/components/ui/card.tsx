@@ -1,8 +1,8 @@
 import { StyleSheet, View, type ViewProps } from "react-native";
 
-import { Colors, Radius, Spacing } from "@/theme";
+import { Colors, Radius, Shadow, Spacing } from "@/theme";
 
-/** Rounded surface with the app's standard border, used for dashboard tiles and list rows. */
+/** White rounded surface with a soft shadow, used for dashboard tiles and list rows. */
 export default function Card({ style, ...props }: ViewProps) {
   return <View style={[styles.card, style]} {...props} />;
 }
@@ -10,9 +10,8 @@ export default function Card({ style, ...props }: ViewProps) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     padding: Spacing.md,
+    ...Shadow.card,
   },
 });

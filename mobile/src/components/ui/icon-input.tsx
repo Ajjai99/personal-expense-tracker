@@ -19,7 +19,7 @@ interface IconInputProps extends Omit<TextInputProps, "style"> {
   ref?: Ref<TextInputInstance>;
 }
 
-/** Single-line text field with a leading icon, styled for the dark theme. */
+/** Single-line text field with a leading icon, on a soft grey fill. */
 export default function IconInput({ icon, accessory, ref, ...inputProps }: IconInputProps) {
   return (
     <View style={styles.container}>

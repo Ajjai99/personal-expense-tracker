@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors, FontSize, Radius, Spacing } from "@/theme";
 
 import FormError from "./form-error";
-import GradientButton from "./gradient-button";
+import PrimaryButton from "./primary-button";
 
 interface FormSheetProps {
   visible: boolean;
@@ -80,7 +80,7 @@ export default function FormSheet({
 
           <View style={styles.footer}>
             <FormError message={error} />
-            <GradientButton label={submitLabel} onPress={onSubmit} loading={isSubmitting} />
+            <PrimaryButton label={submitLabel} onPress={onSubmit} loading={isSubmitting} />
             {destructiveLabel && onDestructive && (
               <Pressable
                 accessibilityRole="button"
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    backgroundColor: Colors.overlay,
   },
   sheet: {
     maxHeight: "85%",

@@ -23,9 +23,9 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen name="dashboard" options={{ title: "Home" }} />
-      <Tabs.Screen name="activity" options={{ title: "Activity" }} />
+      <Tabs.Screen name="activity" options={{ title: "Transactions" }} />
       <Tabs.Screen name="insights" options={{ title: "Insights" }} />
-      <Tabs.Screen name="profile" options={{ title: "Profile" }} />
+      <Tabs.Screen name="profile" options={{ title: "Account" }} />
     </Tabs>
   );
 }

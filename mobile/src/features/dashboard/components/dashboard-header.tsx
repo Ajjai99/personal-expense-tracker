@@ -1,51 +1,66 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Colors, FontSize, Gradients, Spacing } from "@/theme";
+import { Colors, FontSize, Shadow, Spacing } from "@/theme";
+import type { IconName } from "@/types/finance";
 
 interface DashboardHeaderProps {
-  /** User's display name; the first letter is used for the avatar. */
-  name: string;
+  /** Today's date, e.g. "Sat, 6 Dec". */
+  dateLabel: string;
   /** Shows the red dot on the bell. Keep false until notifications exist. */
   hasUnreadNotifications?: boolean;
+  onSettingsPress: () => void;
   onNotificationsPress: () => void;
 }
 
-/** Avatar, greeting and notification bell at the top of the dashboard. */
+/** Settings button, today's date and the notification bell. */
 export default function DashboardHeader({
-  name,
+  dateLabel,
   hasUnreadNotifications = false,
+  onSettingsPress,
   onNotificationsPress,
 }: DashboardHeaderProps) {
-  const initial = name.trim().charAt(0).toUpperCase() || "?";
-
   return (
     <View style={styles.container}>
-      <LinearGradient colors={Gradients.accent} style={styles.avatar}>
-        <Text style={styles.avatarText}>{initial}</Text>
-      </LinearGradient>
+      <CircleButton icon="settings-outline" label="Settings" onPress={onSettingsPress} />
 
-      <View style={styles.greeting}>
-        <Text style={styles.title} accessibilityRole="header">
-          Hi, {name} 👋
-        </Text>
-        <Text style={styles.subtitle}>Here&apos;s your financial summary</Text>
+      <View style={styles.dateChip} accessible accessibilityLabel={`Today, ${dateLabel}`}>
+        <Ionicons name="calendar-outline" size={17} color={Colors.text} />
+        <Text style={styles.date}>{dateLabel}</Text>
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          hasUnreadNotifications ? "Notifications, unread items" : "Notifications"
-        }
-        hitSlop={4}
+      <CircleButton
+        icon="notifications-outline"
+        label={hasUnreadNotifications ? "Notifications, unread items" : "Notifications"}
         onPress={onNotificationsPress}
-        style={({ pressed }) => [styles.bell, pressed && styles.pressed]}
       >
-        <Ionicons name="notifications-outline" size={22} color={Colors.text} />
         {hasUnreadNotifications && <View style={styles.unreadDot} />}
-      </Pressable>
+      </CircleButton>
     </View>
+  );
+}
+
+interface CircleButtonProps {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  children?: ReactNode;
+}
+
+/** White round button used in screen headers. */
+function CircleButton({ icon, label, onPress, children }: CircleButtonProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={4}
+      onPress={onPress}
+      style={({ pressed }) => [styles.circle, pressed && styles.pressed]}
+    >
+      <Ionicons name={icon} size={21} color={Colors.text} />
+      {children}
+    </Pressable>
   );
 }
 
@@ -53,53 +68,39 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 25,
+    gap: Spacing.md,
   },
-  avatar: {
-    width: 43,
-    height: 43,
-    borderRadius: 23,
+  circle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Colors.surface,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: Spacing.md,
-  },
-  avatarText: {
-    color: Colors.text,
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  greeting: {
-    flex: 1,
-  },
-  title: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: "700",
-  },
-  subtitle: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.xs,
-    marginTop: Spacing.xs,
-  },
-  bell: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: "center",
-    justifyContent: "center",
+    ...Shadow.card,
   },
   pressed: {
     opacity: 0.8,
   },
+  dateChip: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+  },
+  date: {
+    color: Colors.text,
+    fontSize: FontSize.base,
+    fontWeight: "600",
+  },
   unreadDot: {
     position: "absolute",
-    width: 7,
-    height: 7,
+    width: 8,
+    height: 8,
     borderRadius: 4,
     backgroundColor: Colors.danger,
-    right: 9,
-    top: 8,
+    right: 11,
+    top: 10,
   },
 });

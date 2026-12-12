@@ -34,7 +34,7 @@ export default function CategoryPicker({
             onPress={() => onSelect(category.id)}
           />
         ))}
-        {onCreate && <Chip label="New" icon="add" onPress={onCreate} />}
+        {onCreate && <Chip label="New" icon="add-circle-outline" onPress={onCreate} />}
       </View>
     </View>
   );

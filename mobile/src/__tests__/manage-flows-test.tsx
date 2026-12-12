@@ -37,7 +37,7 @@ describe("Accounts", () => {
   it("is reachable from Profile and lists accounts with usage", async () => {
     const router = await renderRouter("src/app", { initialUrl: "/profile" });
 
-    await pressButton(/^Accounts/);
+    await pressButton(/^Paid from/);
     expect(router.getPathname()).toBe("/accounts");
     expect(screen.getByLabelText("Everyday, ··4021 · 0 transactions")).toBeTruthy();
     expect(screen.getByLabelText("Cash, 1 transaction")).toBeTruthy();
@@ -71,7 +71,7 @@ describe("Accounts", () => {
     api.updateAccount.mockResolvedValue({ id: "everyday", name: "Bank Account" });
     const router = await renderRouter("src/app", { initialUrl: "/profile" });
 
-    await pressButton(/^Accounts/);
+    await pressButton(/^Paid from/);
     await fireEvent.press(screen.getByLabelText(/^Everyday,/));
     await fireEvent.changeText(screen.getByLabelText("Account name"), "Bank Account");
     await fireEvent.changeText(screen.getByLabelText("Last 4 digits"), "");
@@ -104,7 +104,7 @@ describe("Accounts", () => {
 
     expect(api.deleteAccount).toHaveBeenCalledWith("savings", undefined);
     expect(screen.getByText('"Savings" deleted')).toBeTruthy();
-    expect(screen.getByText("Hi, Ajjai 👋")).toBeTruthy(); // on the Dashboard
+    expect(screen.getByText("This month's spend")).toBeTruthy(); // on the Dashboard
   });
 
   it("asks where to move transactions before deleting a used account", async () => {
@@ -137,7 +137,7 @@ describe("Categories", () => {
 
     await pressButton("Add category");
     await fireEvent.changeText(screen.getByLabelText("Category name"), "Pets");
-    await pressButton("Icon paw");
+    await pressButton("Icon Pets");
     await pressButton("Colour #F472B6");
     await pressButton("Save category");
 

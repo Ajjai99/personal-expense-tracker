@@ -1,8 +1,7 @@
-import type { Budget, Category, Paise, Transaction } from "@/types/finance";
+import type { Category, Paise, Transaction } from "@/types/finance";
 import {
   addDays,
   endOfDay,
-  startOfDay,
   startOfMonth,
   startOfWeek,
   startOfYear,
@@ -19,8 +18,6 @@ const MONTHS_LONG = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
-const MONTHS_SHORT = MONTHS_LONG.map((month) => month.slice(0, 3));
-const WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 // ---------------------------------------------------------------------------
 // Periods
@@ -121,94 +118,6 @@ export function percentChange(current: number, previous: number): number | null 
 }
 
 // ---------------------------------------------------------------------------
-// Spending chart
-// ---------------------------------------------------------------------------
-
-export interface SeriesPoint {
-  /** Shown in the chart tooltip, e.g. "Mon", "5–8 Nov", "Jan". */
-  label: string;
-  value: Paise;
-}
-
-/** Days per point in the Month view (1–4, 5–8, …), keeping the chart readable. */
-const MONTH_BUCKET_DAYS = 4;
-
-/** Describes how big each chart point is, for the caption above the chart. */
-export const SPENDING_BUCKET_CAPTION: Record<Period, string> = {
-  week: "Spent per day",
-  month: `Spent every ${MONTH_BUCKET_DAYS} days`,
-  year: "Spent per month",
-};
-
-interface Bucket {
-  start: Date;
-  /** Inclusive. */
-  end: Date;
-  label: string;
-}
-
-/** "29 Nov" for one day, "5–8 Nov" for a range within a month. */
-function formatDayRange(start: Date, end: Date): string {
-  const month = MONTHS_SHORT[start.getMonth()];
-  return start.getDate() === end.getDate()
-    ? `${start.getDate()} ${month}`
-    : `${start.getDate()}–${end.getDate()} ${month}`;
-}
-
-/**
- * Splits the elapsed part of the period into consecutive time slices.
- * The last slice is cut off at today, so future days never appear.
- */
-function getBuckets(period: Period, range: DateRange): Bucket[] {
-  const buckets: Bucket[] = [];
-  const today = startOfDay(range.end);
-
-  if (period === "week") {
-    for (let day = range.start; day <= today; day = addDays(day, 1)) {
-      buckets.push({ start: day, end: endOfDay(day), label: WEEKDAYS_SHORT[day.getDay()] });
-    }
-  } else if (period === "month") {
-    for (let day = range.start; day <= today; day = addDays(day, MONTH_BUCKET_DAYS)) {
-      const last = addDays(day, MONTH_BUCKET_DAYS - 1);
-      const lastDay = last < today ? last : today;
-      buckets.push({ start: day, end: endOfDay(lastDay), label: formatDayRange(day, lastDay) });
-    }
-  } else {
-    for (let month = 0; month <= today.getMonth(); month += 1) {
-      const start = new Date(today.getFullYear(), month, 1);
-      const monthEnd = new Date(today.getFullYear(), month + 1, 0);
-      const end = month === today.getMonth() ? endOfDay(today) : endOfDay(monthEnd);
-      buckets.push({ start, end, label: MONTHS_SHORT[month] });
-    }
-  }
-
-  return buckets;
-}
-
-/**
- * Total spent in each time slice of the period, oldest first,
- * so every expense shows up as a rise at the time it happened.
- * Always returns at least two points, because a line needs two.
- */
-export function buildSpendingSeries(
-  transactions: Transaction[],
-  period: Period,
-  range: DateRange,
-): SeriesPoint[] {
-  const points = getBuckets(period, range).map((bucket) => ({
-    label: bucket.label,
-    value: totalSpent(transactions, bucket),
-  }));
-
-  // On the first day of a period there is only one slice: start the line at zero.
-  if (points.length < 2) {
-    points.unshift({ label: "Start", value: 0 });
-  }
-
-  return points;
-}
-
-// ---------------------------------------------------------------------------
 // Category breakdown
 // ---------------------------------------------------------------------------
 
@@ -300,34 +209,8 @@ export function buildCategoryBreakdown(
 }
 
 // ---------------------------------------------------------------------------
-// Budgets
+// Monthly limit
 // ---------------------------------------------------------------------------
-
-export interface BudgetProgress {
-  budget: Budget;
-  spent: Paise;
-  onTrack: boolean;
-}
-
-/** Spending against each monthly budget for the month containing `now`. */
-export function getBudgetProgress(
-  budgets: Budget[],
-  transactions: Transaction[],
-  now: Date,
-): BudgetProgress[] {
-  const range = { start: startOfMonth(now), end: endOfDay(now) };
-  const spentByCategory = new Map<string, number>();
-
-  for (const tx of transactions) {
-    if (!isInRange(tx, range)) continue;
-    spentByCategory.set(tx.categoryId, (spentByCategory.get(tx.categoryId) ?? 0) + tx.amount);
-  }
-
-  return budgets.map((budget) => {
-    const spent = spentByCategory.get(budget.categoryId) ?? 0;
-    return { budget, spent, onTrack: spent <= budget.limit };
-  });
-}
 
 export interface MonthlyLimitProgress {
   limit: Paise;

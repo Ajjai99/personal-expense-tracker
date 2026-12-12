@@ -1,9 +1,8 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState } from "react";
 import { Animated, BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { type DialogButton, useDialogStore } from "@/store/dialog-store";
-import { Colors, FontSize, Gradients, Radius, Spacing } from "@/theme";
+import { Colors, FontSize, Radius, Spacing } from "@/theme";
 
 /**
  * The app's themed dialog (see `showDialog` in store/dialog-store.ts).
@@ -97,7 +96,17 @@ function DialogActionButton({
   onPress: () => void;
 }) {
   const style = button.style ?? "default";
-  const content = <Text style={[styles.buttonText, style === "cancel" && styles.cancelText]}>{button.text}</Text>;
+  const content = (
+    <Text
+      style={[
+        styles.buttonText,
+        style === "default" && styles.defaultText,
+        style === "cancel" && styles.cancelText,
+      ]}
+    >
+      {button.text}
+    </Text>
+  );
 
   return (
     <Pressable
@@ -107,23 +116,13 @@ function DialogActionButton({
       style={({ pressed }) => [
         styles.button,
         grow && styles.grow,
+        style === "default" && styles.defaultButton,
         style === "cancel" && styles.cancelButton,
         style === "destructive" && styles.destructiveButton,
         pressed && styles.pressed,
       ]}
     >
-      {style === "default" ? (
-        <LinearGradient
-          colors={Gradients.primary}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.gradient}
-        >
-          {content}
-        </LinearGradient>
-      ) : (
-        content
-      )}
+      {content}
     </Pressable>
   );
 }
@@ -134,7 +133,7 @@ const FILL = { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } as c
 const styles = StyleSheet.create({
   overlay: {
     ...FILL,
-    backgroundColor: "rgba(4, 5, 12, 0.72)",
+    backgroundColor: Colors.overlay,
     alignItems: "center",
     justifyContent: "center",
     padding: Spacing.xl,
@@ -145,11 +144,9 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
     gap: Spacing.sm,
     borderRadius: Radius.xl,
-    borderWidth: 1,
-    borderColor: Colors.borderStrong,
     backgroundColor: Colors.surface,
     shadowColor: "#000",
-    shadowOpacity: 0.5,
+    shadowOpacity: 0.2,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 10 },
     elevation: 16,
@@ -181,10 +178,8 @@ const styles = StyleSheet.create({
   grow: {
     flex: 1,
   },
-  gradient: {
-    ...FILL,
-    alignItems: "center",
-    justifyContent: "center",
+  defaultButton: {
+    backgroundColor: Colors.charcoal,
   },
   cancelButton: {
     borderWidth: 1,
@@ -198,9 +193,12 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   buttonText: {
-    color: Colors.text,
+    color: Colors.onColor,
     fontSize: FontSize.base,
     fontWeight: "700",
+  },
+  defaultText: {
+    color: Colors.lemon,
   },
   cancelText: {
     color: Colors.textSoft,

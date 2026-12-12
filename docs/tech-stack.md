@@ -14,7 +14,11 @@ Cross-platform mobile app with custom authentication, financial management and
 | UI styling | React Native StyleSheet | ✅ in use |
 | Gradients | Expo Linear Gradient | ✅ in use |
 | Charts | React Native SVG | ✅ in use |
-| Icons | Expo Vector Icons | ✅ in use |
+| Icons | Expo Vector Icons (UI) + phosphor-react-native (category icons, duotone) | ✅ in use |
+| Animations | React Native Reanimated | ✅ in use |
+| Haptic feedback | Expo Haptics | ✅ in use |
+| Gestures | React Native Gesture Handler | ⏳ planned (installed) |
+| Lottie animations | lottie-react-native | ⏳ planned |
 | API communication | Axios | ✅ in use |
 | Secure token storage | Expo SecureStore | ✅ in use |
 

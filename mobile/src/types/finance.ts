@@ -1,6 +1,8 @@
 import type { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 
+import type { CategoryIconName } from "@/components/ui/category-icon";
+
 /**
  * Money is always stored as an integer number of paise (₹1 = 100 paise)
  * to avoid floating-point rounding errors. Convert only when displaying.
@@ -10,12 +12,16 @@ export type Paise = number;
 /** ISO-8601 timestamp, e.g. "2026-11-28T10:24:00.000Z". */
 export type ISODateString = string;
 
+/** An Ionicons glyph, used for buttons and other UI chrome. */
 export type IconName = ComponentProps<typeof Ionicons>["name"];
+
+export type { CategoryIconName };
 
 export interface Category {
   id: string;
   name: string;
-  icon: IconName;
+  /** Drawn by `CategoryIcon` in Phosphor duotone. */
+  icon: CategoryIconName;
   color: string;
 }
 

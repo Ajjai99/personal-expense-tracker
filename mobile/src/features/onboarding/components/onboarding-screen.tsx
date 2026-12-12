@@ -14,7 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import FormError from "@/components/ui/form-error";
-import GradientButton from "@/components/ui/gradient-button";
+import PrimaryButton from "@/components/ui/primary-button";
 import { toApiError } from "@/services/api-error";
 import type { ProfileChanges } from "@/services/auth-api";
 import { useAuthStore } from "@/store/auth-store";
@@ -260,7 +260,7 @@ export default function OnboardingScreen() {
 
         <View style={styles.footer}>
           <FormError message={error} />
-          <GradientButton label={primary.label} onPress={primary.onPress} loading={isSaving} />
+          <PrimaryButton label={primary.label} onPress={primary.onPress} loading={isSaving} />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={isLastStep ? "Skip and finish" : "Skip this step"}

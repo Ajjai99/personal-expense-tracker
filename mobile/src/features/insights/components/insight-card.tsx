@@ -8,19 +8,17 @@ import type { IconName } from "@/types/finance";
 
 interface InsightCardProps {
   icon: IconName;
-  /** Accent for the icon tile. */
-  color: string;
   title: string;
   children: ReactNode;
 }
 
-/** Card with an icon + heading, used for every section of the Insights screen. */
-export default function InsightCard({ icon, color, title, children }: InsightCardProps) {
+/** White card with a charcoal-and-lemon icon tile and a heading, used for each Insights section. */
+export default function InsightCard({ icon, title, children }: InsightCardProps) {
   return (
     <Card style={styles.card}>
       <View style={styles.header}>
-        <View style={[styles.iconTile, { backgroundColor: `${color}26` }]}>
-          <Ionicons name={icon} size={18} color={color} />
+        <View style={styles.iconTile}>
+          <Ionicons name={icon} size={17} color={Colors.lemon} />
         </View>
         <Text style={styles.title} accessibilityRole="header">
           {title}
@@ -35,6 +33,7 @@ const styles = StyleSheet.create({
   card: {
     gap: Spacing.md,
     padding: Spacing.lg,
+    borderRadius: 22,
   },
   header: {
     flexDirection: "row",
@@ -44,7 +43,8 @@ const styles = StyleSheet.create({
   iconTile: {
     width: 32,
     height: 32,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.sm + 2,
+    backgroundColor: Colors.charcoal,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import {
@@ -12,21 +11,31 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import Card from "@/components/ui/card";
-import ManageRow from "@/features/manage/components/manage-row";
+import HeaderBackdrop from "@/components/layout/header-backdrop";
 import { useAuthStore } from "@/store/auth-store";
 import { showDialog } from "@/store/dialog-store";
-import { Colors, FontSize, Gradients, Radius, Spacing } from "@/theme";
+import { useFinanceStore } from "@/store/finance-store";
+import { Colors, FontSize, Radius, Shadow, Spacing } from "@/theme";
+import type { IconName } from "@/types/finance";
+import { formatMoney } from "@/utils/format";
+
+/** "1 account" / "3 accounts" */
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
 
 /**
- * Profile tab: who is signed in, account settings (profile, password),
- * money settings (accounts, categories), log out, and a separate
- * "Delete account" link.
+ * Account tab: who is signed in (tap to edit), spending settings (monthly
+ * limit, budgets, categories, accounts paid from) and security (password,
+ * log out, delete account).
  */
 export default function ProfileScreen() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
+  const budgetCount = useFinanceStore((state) => state.budgets.length);
+  const categoryCount = useFinanceStore((state) => state.categories.length);
+  const accountCount = useFinanceStore((state) => state.accounts.length);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const initial = user?.name.trim().charAt(0).toUpperCase() || "?";
@@ -48,15 +57,21 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <HeaderBackdrop height={300} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.title} accessibilityRole="header">
-          Profile
+          Account
         </Text>
 
-        <Card style={styles.userCard}>
-          <LinearGradient colors={Gradients.accent} style={styles.avatar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Edit profile, ${user?.name ?? ""}, ${user?.email ?? ""}`}
+          onPress={() => router.push("/edit-profile")}
+          style={({ pressed }) => [styles.userCard, pressed && styles.pressed]}
+        >
+          <View style={styles.avatar}>
             <Text style={styles.avatarText}>{initial}</Text>
-          </LinearGradient>
+          </View>
           <View style={styles.userText}>
             <Text style={styles.name} numberOfLines={1}>
               {user?.name}
@@ -65,84 +80,129 @@ export default function ProfileScreen() {
               {user?.email}
             </Text>
           </View>
-        </Card>
+          <View style={styles.editButton}>
+            <Ionicons name="pencil" size={17} color={Colors.onCharcoal} />
+          </View>
+        </Pressable>
 
-        <Section title="Account">
-          <ManageRow
-            icon="person-outline"
-            color={Colors.blue}
-            title="Edit profile"
-            subtitle="Name and email"
-            onPress={() => router.push("/edit-profile")}
+        <Group title="Spending">
+          <Row
+            icon="flag-outline"
+            title="Monthly limit"
+            value={user?.monthlyLimit ? formatMoney(user.monthlyLimit) : "Not set"}
+            onPress={() => router.push("/monthly-limit")}
           />
-          <ManageRow
-            icon="key-outline"
-            color={Colors.orange}
-            title="Change password"
-            subtitle="Signs out your other devices"
-            onPress={() => router.push("/change-password")}
+          <Row
+            icon="pie-chart-outline"
+            title="Budgets"
+            value={`${budgetCount} active`}
+            onPress={() => router.push("/budgets")}
           />
-        </Section>
-
-        <Section title="Money">
-          <ManageRow
-            icon="card-outline"
-            color={Colors.primaryLight}
-            title="Accounts"
-            subtitle="Bank accounts, cards and cash"
-            onPress={() => router.push("/accounts")}
-          />
-          <ManageRow
+          <Row
             icon="pricetags-outline"
-            color={Colors.teal}
             title="Categories"
-            subtitle="What you spend on"
+            value={String(categoryCount)}
             onPress={() => router.push("/categories")}
           />
-        </Section>
+          <Row
+            icon="card-outline"
+            title="Paid from"
+            value={plural(accountCount, "account")}
+            onPress={() => router.push("/accounts")}
+            last
+          />
+        </Group>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Log out"
-          accessibilityState={{ busy: isLoggingOut }}
-          disabled={isLoggingOut}
-          onPress={confirmLogout}
-          style={({ pressed }) => [styles.logoutButton, pressed && styles.pressed]}
-        >
-          {isLoggingOut ? (
-            <ActivityIndicator color={Colors.danger} />
-          ) : (
-            <>
-              <Ionicons name="log-out-outline" size={20} color={Colors.danger} />
-              <Text style={styles.logoutText}>Log out</Text>
-            </>
-          )}
-        </Pressable>
-
-        {/* Kept apart from everything else and styled as a quiet link on purpose. */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Delete account"
-          accessibilityHint="Opens a screen to permanently delete your account and data"
-          onPress={() => router.push("/delete-account")}
-          style={styles.deleteLink}
-        >
-          <Text style={styles.deleteLinkText}>Delete account</Text>
-        </Pressable>
+        <Group title="Security">
+          <Row
+            icon="key-outline"
+            title="Change password"
+            onPress={() => router.push("/change-password")}
+          />
+          <Row
+            icon="log-out-outline"
+            title="Log out"
+            onPress={confirmLogout}
+            busy={isLoggingOut}
+            chevron={false}
+          />
+          <Row
+            icon="trash-outline"
+            title="Delete account"
+            hint="Opens a screen to permanently delete your account and data"
+            onPress={() => router.push("/delete-account")}
+            danger
+            chevron={false}
+            last
+          />
+        </Group>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-/** Small uppercase heading followed by a group of rows. */
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** Small uppercase heading followed by a white card of rows. */
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle} accessibilityRole="header">
+    <View style={styles.group}>
+      <Text style={styles.groupTitle} accessibilityRole="header">
         {title}
       </Text>
-      {children}
+      <View style={styles.groupCard}>{children}</View>
     </View>
+  );
+}
+
+interface RowProps {
+  icon: IconName;
+  title: string;
+  /** Right-aligned current value, e.g. "₹30,000". */
+  value?: string;
+  hint?: string;
+  onPress: () => void;
+  /** Red text and icon, for destructive actions. */
+  danger?: boolean;
+  busy?: boolean;
+  chevron?: boolean;
+  /** The last row has no divider under it. */
+  last?: boolean;
+}
+
+/** One settings row: charcoal tile with a lemon icon, title, value and chevron. */
+function Row({
+  icon,
+  title,
+  value,
+  hint,
+  onPress,
+  danger = false,
+  busy = false,
+  chevron = true,
+  last = false,
+}: RowProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${title}, ${value}` : title}
+      accessibilityHint={hint}
+      accessibilityState={{ busy }}
+      disabled={busy}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, !last && styles.rowDivider, pressed && styles.pressed]}
+    >
+      <View style={[styles.rowIcon, danger && styles.rowIconDanger]}>
+        <Ionicons name={icon} size={18} color={danger ? Colors.danger : Colors.lemon} />
+      </View>
+      <Text style={[styles.rowTitle, danger && styles.rowTitleDanger]}>{title}</Text>
+      {busy ? (
+        <ActivityIndicator color={Colors.textMuted} />
+      ) : (
+        <>
+          {value && <Text style={styles.rowValue}>{value}</Text>}
+          {chevron && <Ionicons name="chevron-forward" size={18} color={Colors.icon} />}
+        </>
+      )}
+    </Pressable>
   );
 }
 
@@ -152,84 +212,117 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   content: {
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: 20,
     paddingBottom: Spacing.xl,
-    gap: Spacing.lg,
+    gap: Spacing.xl,
   },
   title: {
     color: Colors.text,
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: "800",
-    paddingTop: Spacing.sm,
+    letterSpacing: -0.5,
+    paddingTop: Spacing.md,
+    marginBottom: -Spacing.xs,
+  },
+  pressed: {
+    opacity: 0.8,
   },
   userCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.md,
+    gap: 14,
     padding: Spacing.lg,
+    borderRadius: Radius.xxl,
+    backgroundColor: Colors.charcoal,
+    ...Shadow.raised,
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: Colors.lemon,
+    borderWidth: 3,
+    borderColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarText: {
-    color: Colors.text,
+    color: Colors.charcoal,
     fontSize: FontSize.xl,
-    fontWeight: "700",
+    fontWeight: "800",
   },
   userText: {
     flex: 1,
+    minWidth: 0,
   },
   name: {
-    color: Colors.text,
-    fontSize: FontSize.lg,
-    fontWeight: "700",
+    color: Colors.onCharcoal,
+    fontSize: FontSize.lg + 1,
+    fontWeight: "800",
   },
   email: {
-    color: Colors.textSecondary,
-    fontSize: FontSize.md,
+    color: Colors.onCharcoalMuted,
+    fontSize: FontSize.base - 1,
     marginTop: 2,
   },
-  section: {
-    gap: Spacing.sm,
-  },
-  sectionTitle: {
-    color: Colors.textMuted,
-    fontSize: FontSize.xs,
-    fontWeight: "700",
-    letterSpacing: 1,
-    textTransform: "uppercase",
-  },
-  logoutButton: {
-    flexDirection: "row",
+  editButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    gap: Spacing.sm,
-    height: 50,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: `${Colors.danger}66`,
-    backgroundColor: `${Colors.danger}14`,
   },
-  pressed: {
-    opacity: 0.75,
+  group: {
+    gap: 10,
   },
-  deleteLink: {
-    alignSelf: "center",
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-  },
-  deleteLinkText: {
+  groupTitle: {
     color: Colors.textMuted,
     fontSize: FontSize.md,
-    textDecorationLine: "underline",
-  },
-  logoutText: {
-    color: Colors.danger,
-    fontSize: FontSize.base,
     fontWeight: "700",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    marginLeft: Spacing.xs,
+  },
+  groupCard: {
+    borderRadius: 22,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.xs,
+    backgroundColor: Colors.surface,
+    ...Shadow.card,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    minHeight: 54,
+  },
+  rowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  rowIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: Colors.charcoal,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rowIconDanger: {
+    backgroundColor: Colors.dangerTint,
+  },
+  rowTitle: {
+    flex: 1,
+    color: Colors.text,
+    fontSize: FontSize.base,
+    fontWeight: "600",
+  },
+  rowTitleDanger: {
+    color: Colors.danger,
+  },
+  rowValue: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.base - 1,
   },
 });

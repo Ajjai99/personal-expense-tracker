@@ -29,10 +29,10 @@ beforeEach(() => {
 const pressButton = (name: string | RegExp) => fireEvent.press(screen.getByRole("button", { name }));
 
 
-it("opens from the Dashboard card and shows this month's progress", async () => {
-  const router = await renderRouter("src/app", { initialUrl: "/dashboard" });
+it("opens from the Account tab and shows this month's progress", async () => {
+  const router = await renderRouter("src/app", { initialUrl: "/profile" });
 
-  await fireEvent.press(screen.getByLabelText(/^Budget status:/));
+  await pressButton("Budgets, 1 active");
   expect(router.getPathname()).toBe("/budgets");
 
   expect(
@@ -81,9 +81,9 @@ it("rejects an invalid limit before calling the server", async () => {
 
 it("changes a limit and finishes on the Dashboard", async () => {
   api.updateBudget.mockImplementation(async (id, limit) => ({ id, categoryId: "dining", limit }));
-  const router = await renderRouter("src/app", { initialUrl: "/dashboard" });
+  const router = await renderRouter("src/app", { initialUrl: "/profile" });
 
-  await fireEvent.press(screen.getByLabelText(/^Budget status:/));
+  await pressButton("Budgets, 1 active");
   await fireEvent.press(screen.getByLabelText(/^Dining:/));
   expect(screen.getByLabelText("Monthly limit in rupees").props.value).toBe("20000");
 
@@ -94,8 +94,6 @@ it("changes a limit and finishes on the Dashboard", async () => {
   expect(router.getPathname()).toBe("/dashboard");
   expect(screen.getByText("Budget updated")).toBeTruthy();
   expect(testRouter.canGoBack()).toBe(false);
-  // ₹4,500 spent against ₹4,000 → no longer on track.
-  expect(screen.getByLabelText("Budget status: 0 of 1 budgets on track")).toBeTruthy();
 });
 
 it("deletes a budget after confirmation and finishes on the Dashboard", async () => {

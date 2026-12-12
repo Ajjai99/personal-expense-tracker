@@ -1,13 +1,13 @@
-import { Ionicons } from "@expo/vector-icons";
 import { StyleSheet, Text, View } from "react-native";
 
+import CategoryIcon from "@/components/ui/category-icon";
 import ProgressBar from "@/components/ui/progress-bar";
 import { Colors, FontSize, Radius, Spacing } from "@/theme";
-import type { IconName } from "@/types/finance";
+import type { CategoryIconName } from "@/types/finance";
 
 export interface RankedItem {
   key: string;
-  icon: IconName;
+  icon: CategoryIconName;
   color: string;
   title: string;
   /** Right-aligned value, e.g. "₹3,100". */
@@ -30,7 +30,7 @@ export default function RankedList({ items }: { items: RankedItem[] }) {
           accessibilityLabel={`${item.title}, ${item.value}${item.detail ? `, ${item.detail}` : ""}`}
         >
           <View style={[styles.iconTile, { backgroundColor: `${item.color}26` }]}>
-            <Ionicons name={item.icon} size={16} color={item.color} />
+            <CategoryIcon name={item.icon} size={18} color={item.color} />
           </View>
           <View style={styles.text}>
             <View style={styles.line}>

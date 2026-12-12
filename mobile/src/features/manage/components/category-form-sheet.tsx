@@ -2,12 +2,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import CategoryIcon, { categoryIconLabel } from "@/components/ui/category-icon";
 import FormSheet from "@/components/ui/form-sheet";
 import IconInput from "@/components/ui/icon-input";
 import { toApiError } from "@/services/api-error";
 import { useFinanceStore } from "@/store/finance-store";
 import { Colors, FontSize, Radius, Spacing } from "@/theme";
-import type { Category, IconName } from "@/types/finance";
+import type { Category, CategoryIconName } from "@/types/finance";
 
 import { CATEGORY_COLORS, CATEGORY_ICONS, NAME_MAX_LENGTH, validateName } from "../manage-logic";
 
@@ -37,7 +38,7 @@ export default function CategoryFormSheet({
   const editCategory = useFinanceStore((state) => state.editCategory);
 
   const [name, setName] = useState(category?.name ?? "");
-  const [icon, setIcon] = useState<IconName>(category?.icon ?? CATEGORY_ICONS[0]);
+  const [icon, setIcon] = useState<CategoryIconName>(category?.icon ?? CATEGORY_ICONS[0]);
   const [color, setColor] = useState(category?.color ?? CATEGORY_COLORS[0]);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -84,7 +85,7 @@ export default function CategoryFormSheet({
       {/* Live preview of how the category will look in lists */}
       <View style={styles.preview}>
         <View style={[styles.previewTile, { backgroundColor: `${color}26` }]}>
-          <Ionicons name={icon} size={24} color={color} />
+          <CategoryIcon name={icon} size={28} color={color} />
         </View>
         <Text style={styles.previewName} numberOfLines={1}>
           {name.trim() || "Category name"}
@@ -113,12 +114,12 @@ export default function CategoryFormSheet({
               <Pressable
                 key={option}
                 accessibilityRole="button"
-                accessibilityLabel={`Icon ${option.replace(/-outline$/, "").replace(/-/g, " ")}`}
+                accessibilityLabel={`Icon ${categoryIconLabel(option)}`}
                 accessibilityState={{ selected }}
                 onPress={() => setIcon(option)}
                 style={[styles.iconChoice, selected && { borderColor: color }]}
               >
-                <Ionicons name={option} size={20} color={selected ? color : Colors.icon} />
+                <CategoryIcon name={option} size={22} color={selected ? color : Colors.icon} />
               </Pressable>
             );
           })}

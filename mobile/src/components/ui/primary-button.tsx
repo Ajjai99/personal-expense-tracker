@@ -1,4 +1,3 @@
-import { LinearGradient } from "expo-linear-gradient";
 import {
   ActivityIndicator,
   Pressable,
@@ -8,9 +7,10 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { Colors, ControlHeight, FontSize, Gradients, Radius } from "@/theme";
+import { Colors, ControlHeight, FontSize, Shadow } from "@/theme";
+import { tapFeedback } from "@/utils/haptics";
 
-interface GradientButtonProps {
+interface PrimaryButtonProps {
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -19,15 +19,20 @@ interface GradientButtonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Primary call-to-action button with the brand purple gradient. */
-export default function GradientButton({
+/** Primary call-to-action: a charcoal pill with lemon text. */
+export default function PrimaryButton({
   label,
   onPress,
   disabled = false,
   loading = false,
   style,
-}: GradientButtonProps) {
+}: PrimaryButtonProps) {
   const isInactive = disabled || loading;
+
+  function handlePress() {
+    tapFeedback();
+    onPress();
+  }
 
   return (
     <Pressable
@@ -35,49 +40,41 @@ export default function GradientButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled: isInactive, busy: loading }}
       disabled={isInactive}
-      onPress={onPress}
+      onPress={handlePress}
       style={({ pressed }) => [
-        styles.wrapper,
+        styles.button,
         pressed && styles.pressed,
         disabled && styles.disabled,
         style,
       ]}
     >
-      <LinearGradient
-        colors={Gradients.primary}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.gradient}
-      >
-        {loading ? (
-          <ActivityIndicator color={Colors.text} />
-        ) : (
-          <Text style={styles.label}>{label}</Text>
-        )}
-      </LinearGradient>
+      {loading ? (
+        <ActivityIndicator color={Colors.lemon} />
+      ) : (
+        <Text style={styles.label}>{label}</Text>
+      )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
+  button: {
     height: ControlHeight,
-    borderRadius: Radius.lg,
-    overflow: "hidden",
+    borderRadius: ControlHeight / 2,
+    backgroundColor: Colors.charcoal,
+    alignItems: "center",
+    justifyContent: "center",
+    ...Shadow.raised,
   },
   pressed: {
     opacity: 0.85,
+    transform: [{ scale: 0.98 }],
   },
   disabled: {
     opacity: 0.4,
   },
-  gradient: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   label: {
-    color: Colors.text,
+    color: Colors.lemon,
     fontSize: FontSize.lg,
     fontWeight: "700",
   },

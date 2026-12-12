@@ -135,7 +135,7 @@ export default function DeleteAccountScreen() {
             style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
           >
             {isDeleting ? (
-              <ActivityIndicator color={Colors.text} />
+              <ActivityIndicator color={Colors.onColor} />
             ) : (
               <Text style={styles.deleteText}>Delete my account</Text>
             )}
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   deleteText: {
-    color: Colors.text,
+    color: Colors.onColor,
     fontSize: FontSize.lg,
     fontWeight: "700",
   },

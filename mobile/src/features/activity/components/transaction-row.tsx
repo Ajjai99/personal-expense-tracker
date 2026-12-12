@@ -1,8 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Colors, FontSize, Radius, Spacing } from "@/theme";
+import CategoryIcon from "@/components/ui/category-icon";
+import { Colors, FontSize, Radius, Shadow, Spacing } from "@/theme";
 import type { Transaction } from "@/types/finance";
 
 import { describeTransaction, type TransactionLookups } from "../describe-transaction";
@@ -13,14 +13,30 @@ interface TransactionRowProps extends TransactionLookups {
   onPress?: (transaction: Transaction) => void;
   /** Long press: quick actions (delete). */
   onLongPress?: (transaction: Transaction) => void;
+  /** Show the day ("Today", "4 Dec") instead of the time, for lists not grouped by day. */
+  showDate?: boolean;
+  /**
+   * "card": its own white card (Home). "plain": no background, for rows that
+   * sit together inside one day card (Transactions).
+   */
+  variant?: "card" | "plain";
 }
 
 /**
- * One transaction in the Activity list: category icon, merchant, details and amount.
+ * One expense in a list (Transactions tab, recent expenses on Home): category icon, merchant, details and amount.
  * Memoised because long lists re-render often while searching.
  */
-function TransactionRow({ transaction, onPress, onLongPress, ...lookups }: TransactionRowProps) {
-  const { icon, color, subtitle, amountText } = describeTransaction(transaction, lookups);
+function TransactionRow({
+  transaction,
+  onPress,
+  onLongPress,
+  showDate = false,
+  variant = "card",
+  ...lookups
+}: TransactionRowProps) {
+  const { icon, color, subtitle, amountText } = describeTransaction(transaction, lookups, {
+    showDate,
+  });
 
   return (
     <Pressable
@@ -31,10 +47,14 @@ function TransactionRow({ transaction, onPress, onLongPress, ...lookups }: Trans
       accessibilityHint="Opens it for editing. Long press to delete."
       onPress={onPress ? () => onPress(transaction) : undefined}
       onLongPress={onLongPress ? () => onLongPress(transaction) : undefined}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.row,
+        variant === "card" && styles.card,
+        pressed && styles.pressed,
+      ]}
     >
       <View style={[styles.iconTile, { backgroundColor: `${color}26` }]}>
-        <Ionicons name={icon} size={22} color={color} />
+        <CategoryIcon name={icon} size={24} color={color} />
       </View>
 
       <View style={styles.details}>
@@ -65,11 +85,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: 14,
+  },
+  card: {
+    borderRadius: Radius.xl,
     backgroundColor: Colors.surface,
+    ...Shadow.card,
   },
   pressed: {
     backgroundColor: Colors.surfaceElevated,
@@ -77,7 +99,7 @@ const styles = StyleSheet.create({
   iconTile: {
     width: 44,
     height: 44,
-    borderRadius: Radius.md,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -94,25 +116,23 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     color: Colors.text,
     fontSize: FontSize.base,
-    fontWeight: "600",
+    fontWeight: "700",
   },
   badge: {
     paddingHorizontal: Spacing.sm,
     paddingVertical: 2,
     borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: Colors.borderStrong,
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: Colors.charcoal,
   },
   badgeText: {
-    color: Colors.textSoft,
-    fontSize: FontSize.xxs,
-    fontWeight: "600",
+    color: Colors.lemon,
+    fontSize: FontSize.xs,
+    fontWeight: "700",
   },
   subtitle: {
     color: Colors.textSecondary,
-    fontSize: FontSize.sm,
-    marginTop: 3,
+    fontSize: FontSize.md,
+    marginTop: 2,
   },
   amount: {
     color: Colors.text,

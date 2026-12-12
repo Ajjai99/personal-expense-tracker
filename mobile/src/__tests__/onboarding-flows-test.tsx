@@ -5,9 +5,9 @@ import * as authApi from "@/services/auth-api";
 import * as financeApi from "@/services/finance-api";
 import { useAuthStore } from "@/store/auth-store";
 import { useFinanceStore } from "@/store/finance-store";
-import { createdOnServer, makeTransaction, signInWithData, testUser } from "@/test-utils/fixtures";
+import { createdOnServer, signInWithData, testUser } from "@/test-utils/fixtures";
 
-/** Welcome setup for new accounts, plus the Dashboard's "Get started" card. */
+/** Welcome setup for new accounts, and setting the monthly limit later on its own screen. */
 
 jest.mock("@/services/auth-api");
 jest.mock("@/services/finance-api");
@@ -87,7 +87,7 @@ describe("Welcome setup", () => {
     expect(auth.updateProfile).toHaveBeenCalledWith({ onboardingCompleted: true });
     expect(finance.createBudget).not.toHaveBeenCalled();
     expect(router.getPathname()).toBe("/dashboard");
-    expect(screen.getByText("Get started")).toBeTruthy();
+    expect(screen.getByText("No expenses yet. Tap + to add your first one.")).toBeTruthy();
   });
 
   it("asks for a limit or a skip, and lets each step be skipped", async () => {
@@ -193,42 +193,51 @@ describe("Welcome setup: moving back and forth", () => {
   });
 });
 
-describe("Dashboard 'Get started' card", () => {
-  it("shows next steps while there are no transactions", async () => {
-    signInWithData([]);
-    await renderRouter("src/app", { initialUrl: "/dashboard" });
-    expect(screen.getByText("Get started")).toBeTruthy();
-    // The fixture user already has a budget, so only the transaction action is offered.
-    expect(screen.getByRole("button", { name: /^Add your first expense/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Set a monthly budget/ })).toBeNull();
+describe("Monthly limit screen", () => {
+  it("is opened from the Account tab, apart from Edit profile", async () => {
+    signInWithData();
+    const router = await renderRouter("src/app", { initialUrl: "/profile" });
+
+    await pressButton("Monthly limit, Not set");
+    expect(router.getPathname()).toBe("/monthly-limit");
   });
 
-  it("disappears once there is data", async () => {
-    signInWithData([makeTransaction()]);
-    await renderRouter("src/app", { initialUrl: "/dashboard" });
-    expect(screen.queryByText("Get started")).toBeNull();
-  });
-});
-
-describe("Edit profile: monthly limit", () => {
   it("sets the monthly limit later", async () => {
     signInWithData();
-    await renderRouter("src/app", { initialUrl: "/edit-profile" });
+    await renderRouter("src/app", { initialUrl: "/monthly-limit" });
 
     await typeInto("Monthly spending limit in rupees", "25000");
-    await pressButton("Save changes");
+    await pressButton("Save limit");
 
-    expect(auth.updateProfile).toHaveBeenCalledWith({ name: "Ajjai", monthlyLimit: 2_500_000 });
+    expect(auth.updateProfile).toHaveBeenCalledWith({ monthlyLimit: 2_500_000 });
+    expect(screen.getByText("Monthly limit saved")).toBeTruthy();
   });
 
-  it("clears the limit when the field is emptied", async () => {
+  it("asks for an amount instead of saving an empty limit", async () => {
+    signInWithData();
+    await renderRouter("src/app", { initialUrl: "/monthly-limit" });
+
+    await pressButton("Save limit");
+
+    expect(screen.getByText("Enter your monthly limit.")).toBeTruthy();
+    expect(auth.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("removes the limit", async () => {
     signInWithData();
     useAuthStore.setState({ user: { ...testUser, monthlyLimit: 2_500_000 } });
+    await renderRouter("src/app", { initialUrl: "/monthly-limit" });
+
+    expect(screen.getByLabelText("Monthly spending limit in rupees").props.value).toBe("25000");
+    await pressButton("Remove limit");
+
+    expect(auth.updateProfile).toHaveBeenCalledWith({ monthlyLimit: null });
+  });
+
+  it("is no longer part of Edit profile", async () => {
+    signInWithData();
     await renderRouter("src/app", { initialUrl: "/edit-profile" });
 
-    await typeInto("Monthly spending limit in rupees", "");
-    await pressButton("Save changes");
-
-    expect(auth.updateProfile).toHaveBeenCalledWith({ name: "Ajjai", monthlyLimit: null });
+    expect(screen.queryByLabelText("Monthly spending limit in rupees")).toBeNull();
   });
 });

@@ -11,14 +11,16 @@ const BAR_WIDTH = 26;
 
 interface MonthTrendChartProps {
   months: MonthTotal[];
+  /** Drawn on a charcoal card: lavender bars with the current month in lemon. */
+  onDark?: boolean;
 }
 
 /**
- * Bar chart of spending per month. The current (unfinished) month is drawn in
- * the brand colour; earlier months are muted. Each bar is labelled with a
+ * Bar chart of spending per month. The current (unfinished) month stands out
+ * (lemon on charcoal, lavender on white); earlier months are muted. Each bar is labelled with a
  * short amount, and the whole chart is described for screen readers.
  */
-export default function MonthTrendChart({ months }: MonthTrendChartProps) {
+export default function MonthTrendChart({ months, onDark = false }: MonthTrendChartProps) {
   const max = Math.max(...months.map((m) => m.spent), 1);
   const description = months
     .map((m) => `${m.label}${m.isCurrent ? " so far" : ""}: ${formatMoney(m.spent)}`)
@@ -32,7 +34,7 @@ export default function MonthTrendChart({ months }: MonthTrendChartProps) {
           const height = month.spent > 0 ? Math.max((month.spent / max) * CHART_HEIGHT, 3) : 0;
           return (
             <View key={month.label} style={styles.column}>
-              <Text style={styles.value} numberOfLines={1}>
+              <Text style={[styles.value, onDark && styles.mutedOnDark]} numberOfLines={1}>
                 {month.spent > 0 ? formatCompactMoney(month.spent) : "–"}
               </Text>
               <Svg width={BAR_WIDTH} height={CHART_HEIGHT}>
@@ -42,16 +44,29 @@ export default function MonthTrendChart({ months }: MonthTrendChartProps) {
                   width={BAR_WIDTH}
                   height={height}
                   rx={6}
-                  fill={month.isCurrent ? Colors.primaryLight : `${Colors.primaryLight}55`}
+                  fill={barColor(month.isCurrent, onDark)}
                 />
               </Svg>
-              <Text style={[styles.label, month.isCurrent && styles.labelCurrent]}>{month.label}</Text>
+              <Text
+                style={[
+                  styles.label,
+                  onDark && styles.mutedOnDark,
+                  month.isCurrent && (onDark ? styles.labelCurrentOnDark : styles.labelCurrent),
+                ]}
+              >
+                {month.label}
+              </Text>
             </View>
           );
         })}
       </View>
     </View>
   );
+}
+
+function barColor(isCurrent: boolean, onDark: boolean): string {
+  if (onDark) return isCurrent ? Colors.lemon : `${Colors.primary}99`;
+  return isCurrent ? Colors.primary : `${Colors.primary}55`;
 }
 
 const styles = StyleSheet.create({
@@ -76,6 +91,13 @@ const styles = StyleSheet.create({
   },
   labelCurrent: {
     color: Colors.text,
+    fontWeight: "700",
+  },
+  mutedOnDark: {
+    color: Colors.onCharcoalMuted,
+  },
+  labelCurrentOnDark: {
+    color: Colors.lemon,
     fontWeight: "700",
   },
 });

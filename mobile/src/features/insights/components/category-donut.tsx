@@ -1,13 +1,13 @@
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
-import { Colors, FontSize } from "@/theme";
+import { Colors, FontSize, Spacing } from "@/theme";
 import { formatMoney } from "@/utils/format";
 
 import type { CategorySlice } from "@/store/selectors";
 import type { Paise } from "@/types/finance";
 
-interface SpendingDonutProps {
+interface CategoryDonutProps {
   total: Paise;
   categories: CategorySlice[];
 }
@@ -37,8 +37,8 @@ function toSegments(categories: CategorySlice[]) {
   );
 }
 
-/** Donut chart of spending by category, with the total in the middle and a legend. */
-export default function SpendingDonut({ total, categories }: SpendingDonutProps) {
+/** Donut chart of spending by category, with the total in the middle and a legend of amounts. */
+export default function CategoryDonut({ total, categories }: CategoryDonutProps) {
   const segments = toSegments(categories);
   const summary = categories.map((c) => `${c.name} ${c.percentage}%`).join(", ");
 
@@ -91,15 +91,20 @@ export default function SpendingDonut({ total, categories }: SpendingDonutProps)
 
       <View style={styles.legend}>
         {categories.length === 0 && (
-          <Text style={styles.emptyText}>No spending in this period yet.</Text>
+          <Text style={styles.emptyText}>No spending this month.</Text>
         )}
         {categories.map((item) => (
-          <View key={item.id} style={styles.legendRow}>
+          <View
+            key={item.id}
+            style={styles.legendRow}
+            accessible
+            accessibilityLabel={`${item.name}, ${formatMoney(item.amount)}, ${item.percentage}%`}
+          >
             <View style={[styles.legendDot, { backgroundColor: item.color }]} />
 
             <Text style={styles.legendName}>{item.name}</Text>
 
-            <Text style={styles.legendPercent}>{item.percentage}%</Text>
+            <Text style={styles.legendAmount}>{formatMoney(item.amount)}</Text>
           </View>
         ))}
       </View>
@@ -140,8 +145,8 @@ const styles = StyleSheet.create({
 
   legend: {
     flex: 1,
-    marginLeft: 13,
-    gap: 9,
+    marginLeft: Spacing.lg,
+    gap: 7,
   },
 
   emptyText: {
@@ -157,19 +162,20 @@ const styles = StyleSheet.create({
   legendDot: {
     width: 8,
     height: 8,
-    borderRadius: 2,
+    borderRadius: 4,
     marginRight: 8,
   },
 
   legendName: {
     color: Colors.text,
-    fontSize: FontSize.xs,
+    fontSize: FontSize.md,
+    fontWeight: "600",
     flex: 1,
   },
 
-  legendPercent: {
-    color: Colors.textSoft,
-    fontSize: FontSize.xs,
-    fontWeight: "600",
+  legendAmount: {
+    color: Colors.text,
+    fontSize: FontSize.md,
+    fontWeight: "700",
   },
 });

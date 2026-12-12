@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import ScreenHeader from "@/components/layout/screen-header";
 import FormError from "@/components/ui/form-error";
-import GradientButton from "@/components/ui/gradient-button";
+import PrimaryButton from "@/components/ui/primary-button";
 import IconInput from "@/components/ui/icon-input";
 import PasswordVisibilityToggle from "@/features/auth/components/password-visibility-toggle";
 import { EMAIL_MAX_LENGTH, normalizeEmail, PASSWORD_MAX_LENGTH } from "@/features/auth/validation";
@@ -12,12 +12,12 @@ import { useGoHome } from "@/hooks/use-go-home";
 import { toApiError } from "@/services/api-error";
 import { useAuthStore } from "@/store/auth-store";
 import { Colors, FontSize, Spacing } from "@/theme";
-import { paiseToInput, parseRupeesInput } from "@/utils/rupee-input";
 
 import { isEmailChanged, PROFILE_NAME_MAX_LENGTH, validateProfileForm } from "../profile-validation";
 
 /**
- * Edit Profile: change your name, email and monthly spending limit.
+ * Edit Profile: change your name and email. The monthly limit has its own
+ * screen (Monthly limit).
  * Changing the email asks for your current password (the field appears only then).
  * After saving, the user is taken to the Dashboard with a confirmation.
  */
@@ -29,20 +29,13 @@ export default function EditProfileScreen() {
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [currentPassword, setCurrentPassword] = useState("");
-  const savedLimit = user?.monthlyLimit ?? null;
-  const [limitText, setLimitText] = useState(savedLimit !== null ? paiseToInput(savedLimit) : "");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const currentEmail = user?.email ?? "";
   const emailChanged = isEmailChanged(email, currentEmail);
-  // The limit is optional: an empty field means "not set".
-  const limitEntered = limitText.trim() !== "";
-  const parsedLimit = limitEntered ? parseRupeesInput(limitText, "") : null;
-  const limitPaise = parsedLimit && "paise" in parsedLimit ? parsedLimit.paise : null;
-  const limitChanged = limitEntered ? limitPaise !== savedLimit : savedLimit !== null;
-  const hasChanges = name.trim() !== user?.name || emailChanged || limitChanged;
+  const hasChanges = name.trim() !== user?.name || emailChanged;
 
   /** Updates a field and clears the error, since the user is fixing it. */
   function edit(setter: (value: string) => void) {
@@ -58,10 +51,6 @@ export default function EditProfileScreen() {
       setError(problem);
       return;
     }
-    if (parsedLimit && "error" in parsedLimit) {
-      setError(`Monthly limit: ${parsedLimit.error}`);
-      return;
-    }
 
     setIsSaving(true);
     try {
@@ -69,8 +58,6 @@ export default function EditProfileScreen() {
       await updateProfile({
         name: name.trim(),
         ...(emailChanged ? { email: normalizeEmail(email), currentPassword } : {}),
-        // Clearing the field removes the limit (sent as null).
-        ...(limitChanged ? { monthlyLimit: limitPaise } : {}),
       });
       goHome("Profile updated");
     } catch (saveError) {
@@ -144,19 +131,8 @@ export default function EditProfileScreen() {
             </>
           )}
 
-          <Text style={styles.label}>Monthly spending limit (₹)</Text>
-          <IconInput
-            icon="flag-outline"
-            value={limitText}
-            onChangeText={edit(setLimitText)}
-            placeholder="Optional, e.g. 30000"
-            accessibilityLabel="Monthly spending limit in rupees"
-            keyboardType="decimal-pad"
-            maxLength={12}
-          />
-
           <FormError message={error} />
-          <GradientButton
+          <PrimaryButton
             label="Save changes"
             onPress={() => void handleSave()}
             disabled={!hasChanges}
