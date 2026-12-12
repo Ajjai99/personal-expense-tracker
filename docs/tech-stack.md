@@ -62,7 +62,7 @@ Cross-platform mobile app with custom authentication, financial management and
 |---|---|---|
 | Source control | Git | ✅ |
 | Repository | GitHub | ✅ |
-| CI/CD | GitHub Actions | ⏳ planned |
+| CI/CD | GitHub Actions | ✅ checks on every PR (`.github/workflows/ci.yml`); deploys ⏳ planned |
 | Azure auth for pipelines | OIDC | ⏳ planned |
 | Containerization | Docker | ✅ |
 | API documentation | FastAPI Swagger UI (`/docs`) | ✅ |
