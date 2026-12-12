@@ -41,7 +41,7 @@ describe("Edit profile", () => {
     expect(auth.updateProfile).toHaveBeenCalledWith({ name: "Ajjai PR" });
     expect(router.getPathname()).toBe("/dashboard");
     expect(screen.getByText("Profile updated")).toBeTruthy();
-    expect(screen.getByText("Hi, Ajjai PR 👋")).toBeTruthy();
+    expect(useAuthStore.getState().user?.name).toBe("Ajjai PR");
     // The edit screen was closed, not left underneath.
     expect(testRouter.canGoBack()).toBe(false);
   });

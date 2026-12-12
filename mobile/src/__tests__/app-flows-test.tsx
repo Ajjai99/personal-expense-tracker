@@ -4,6 +4,7 @@ import { ApiError } from "@/services/api-error";
 import * as financeApi from "@/services/finance-api";
 import { useFinanceStore } from "@/store/finance-store";
 import { createdOnServer, makeTransaction, signInWithData } from "@/test-utils/fixtures";
+import { formatMonthYear } from "@/utils/date";
 
 /**
  * Integration tests that render the real route tree in `src/app` and drive it
@@ -17,6 +18,17 @@ jest.mock("@/storage/token-storage");
 
 const api = jest.mocked(financeApi);
 
+/**
+ * `days` days ago, but never before the 1st of this month: the Transactions
+ * tab opens on the current month.
+ */
+function daysAgoThisMonth(days: number) {
+  const now = new Date();
+  const date = new Date(now.getTime() - days * 86_400_000);
+  return (date.getMonth() === now.getMonth() ? date : new Date(now.getFullYear(), now.getMonth(), 1, 0, 30))
+    .toISOString();
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   signInWithData([
@@ -27,7 +39,7 @@ beforeEach(() => {
       categoryId: "groceries",
       merchant: "Rent",
       isRecurring: true,
-      date: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+      date: daysAgoThisMonth(3),
     }),
   ]);
   api.createTransaction.mockImplementation(async (input) => createdOnServer(input));
@@ -151,6 +163,30 @@ describe("Activity screen", () => {
 
     await pressButton("All");
     expect(screen.getByText("Starbucks Coffee")).toBeTruthy();
+  });
+
+  it("shows one month at a time, picked from the month button", async () => {
+    const lastMonth = new Date();
+    lastMonth.setDate(1);
+    lastMonth.setMonth(lastMonth.getMonth() - 1);
+    signInWithData([
+      makeTransaction({ id: "t-now", merchant: "Starbucks Coffee" }),
+      makeTransaction({
+        id: "t-old",
+        merchant: "Old Bookshop",
+        date: new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 12, 10).toISOString(),
+      }),
+    ]);
+    await renderRouter("src/app", { initialUrl: "/activity" });
+
+    expect(screen.getByText("Starbucks Coffee")).toBeTruthy();
+    expect(screen.queryByText("Old Bookshop")).toBeNull();
+
+    await fireEvent.press(screen.getByRole("button", { name: /^Choose month/ }));
+    await fireEvent.press(screen.getByText(formatMonthYear(lastMonth)));
+
+    expect(screen.getByText("Old Bookshop")).toBeTruthy();
+    expect(screen.queryByText("Starbucks Coffee")).toBeNull();
   });
 
   it("shows an empty state when nothing matches", async () => {

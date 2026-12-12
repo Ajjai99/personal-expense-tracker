@@ -60,6 +60,26 @@ export function formatFullDate(date: Date): string {
   return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
 }
 
+/** "Dec 2026" */
+export function formatMonthYear(date: Date): string {
+  return `${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+/**
+ * The moment to treat as "now" when looking at `month`: the real now for the
+ * current month, otherwise the very end of that month, so month-to-date
+ * figures cover the whole of a past month.
+ */
+export function monthReferenceDate(month: Date, now: Date): Date {
+  if (month.getFullYear() === now.getFullYear() && month.getMonth() === now.getMonth()) return now;
+  return endOfDay(new Date(month.getFullYear(), month.getMonth() + 1, 0));
+}
+
+/** "Sat, 6 Dec" */
+export function formatWeekdayDate(date: Date): string {
+  return `${WEEKDAYS_SHORT[date.getDay()]}, ${date.getDate()} ${MONTHS_SHORT[date.getMonth()]}`;
+}
+
 /**
  * Relative day label for list headers and pickers:
  * "Today", "Yesterday", "Sat, 22 Nov", or "Sat, 22 Nov 2025" for other years.
@@ -68,6 +88,6 @@ export function formatRelativeDay(date: Date, now: Date): string {
   if (isSameDay(date, now)) return "Today";
   if (isSameDay(date, addDays(now, -1))) return "Yesterday";
 
-  const base = `${WEEKDAYS_SHORT[date.getDay()]}, ${date.getDate()} ${MONTHS_SHORT[date.getMonth()]}`;
+  const base = formatWeekdayDate(date);
   return date.getFullYear() === now.getFullYear() ? base : `${base} ${date.getFullYear()}`;
 }

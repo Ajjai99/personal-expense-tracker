@@ -31,21 +31,45 @@ beforeEach(() => {
 
 
 describe("Dashboard", () => {
-  it("greets the signed-in user and shows what was spent this month", async () => {
+  it("shows the date and what was spent this month", async () => {
     await renderRouter("src/app", { initialUrl: "/dashboard" });
 
-    expect(screen.getByText("Hi, Ajjai 👋")).toBeTruthy();
-    expect(screen.getByText(/^SPENT · /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Today, /)).toBeTruthy();
+    expect(screen.getByText("This month's spend")).toBeTruthy();
     expect(screen.getAllByText("₹5,450").length).toBeGreaterThan(0);
     expect(screen.queryByText(/income/i)).toBeNull();
-    expect(screen.getByLabelText("Budget status: 1 of 1 budgets on track")).toBeTruthy();
+  });
+
+  it("keeps to the four sections of the design", async () => {
+    await renderRouter("src/app", { initialUrl: "/dashboard" });
+
+    expect(screen.queryByText(/^Hi, /)).toBeNull();
+    expect(screen.queryByText("Expenses breakdown")).toBeNull();
+    expect(screen.queryByLabelText(/^Budget status:/)).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Week" })).toBeNull();
+  });
+
+  it("lists the latest expenses and opens one for editing", async () => {
+    const router = await renderRouter("src/app", { initialUrl: "/dashboard" });
+
+    expect(screen.getByText("Recent expenses")).toBeTruthy();
+    expect(screen.getByLabelText(/^Starbucks Coffee,/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(/^Vegetables,/));
+    expect(router.getPathname()).toBe("/transaction/veg");
+  });
+
+  it("opens all transactions from See all", async () => {
+    const router = await renderRouter("src/app", { initialUrl: "/dashboard" });
+
+    await fireEvent.press(screen.getByRole("link", { name: "See all" }));
+    expect(router.getPathname()).toBe("/activity");
   });
 
   it("offers to set a monthly limit when none is set", async () => {
     const router = await renderRouter("src/app", { initialUrl: "/dashboard" });
 
     await fireEvent.press(screen.getByRole("button", { name: "Set a monthly spending limit" }));
-    expect(router.getPathname()).toBe("/edit-profile");
+    expect(router.getPathname()).toBe("/monthly-limit");
   });
 
   it("shows how much of the monthly limit is left, or how far over it is", async () => {
@@ -60,16 +84,6 @@ describe("Dashboard", () => {
     expect(screen.getByLabelText("Over your ₹5,000 limit: ₹450")).toBeTruthy();
   });
 
-  it("charts spending, with a caption saying what each point covers", async () => {
-    await renderRouter("src/app", { initialUrl: "/dashboard" });
-
-    expect(screen.getByText("Spent every 4 days")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("tab", { name: "Week" }));
-    expect(screen.getByText("Spent per day")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("tab", { name: "Year" }));
-    expect(screen.getByText("Spent per month")).toBeTruthy();
-  });
-
   it("explains that notifications are not available yet", async () => {
     await renderRouter("src/app", { initialUrl: "/dashboard" });
 
@@ -79,13 +93,10 @@ describe("Dashboard", () => {
     expect(queryDialog()).toBeNull();
   });
 
-  it("opens Budgets from the budget card and comes back with the back button", async () => {
+  it("opens the Account tab from the settings button", async () => {
     const router = await renderRouter("src/app", { initialUrl: "/dashboard" });
 
-    await fireEvent.press(screen.getByLabelText(/^Budget status:/));
-    expect(router.getPathname()).toBe("/budgets");
-
-    await fireEvent.press(screen.getByLabelText("Go back"));
-    expect(router.getPathname()).toBe("/dashboard");
+    await fireEvent.press(screen.getByRole("button", { name: "Settings" }));
+    expect(router.getPathname()).toBe("/profile");
   });
 });

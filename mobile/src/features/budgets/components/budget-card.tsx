@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import CategoryIcon, { FALLBACK_CATEGORY_ICON } from "@/components/ui/category-icon";
 import ProgressBar from "@/components/ui/progress-bar";
 import { Colors, FontSize, Radius, Spacing } from "@/theme";
 import { formatMoney } from "@/utils/format";
@@ -32,7 +33,7 @@ export default function BudgetCard({ line, onPress }: BudgetCardProps) {
     >
       <View style={styles.header}>
         <View style={[styles.iconTile, { backgroundColor: `${accent}26` }]}>
-          <Ionicons name={category?.icon ?? "pricetag-outline"} size={20} color={accent} />
+          <CategoryIcon name={category?.icon ?? FALLBACK_CATEGORY_ICON} size={22} color={accent} />
         </View>
         <View style={styles.titleBlock}>
           <Text style={styles.name} numberOfLines={1}>

@@ -1,4 +1,4 @@
-import type { Budget, Category, IconName, Paise } from "@/types/finance";
+import type { Budget, Category, CategoryIconName, Paise } from "@/types/finance";
 import { paiseToInput } from "@/utils/rupee-input";
 
 /*
@@ -27,7 +27,7 @@ const ROUND_TO_PAISE = 100 * 100;
 export interface BudgetSuggestion {
   categoryId: string;
   name: string;
-  icon: IconName;
+  icon: CategoryIconName;
   color: string;
   /** Share of the monthly limit used for the suggestion, if any (e.g. 0.1 = 10%). */
   share: number | null;

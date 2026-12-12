@@ -3,27 +3,32 @@ import { useState } from "react";
 import { RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import HeaderBackdrop from "@/components/layout/header-backdrop";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
+import MonthPicker from "@/components/ui/month-picker";
 import EmptyState from "@/components/ui/empty-state";
 import { toApiError } from "@/services/api-error";
 import { showDialog } from "@/store/dialog-store";
 import { useFinanceStore } from "@/store/finance-store";
+import { isInRange, totalSpent } from "@/store/selectors";
 import {
   filterTransactions,
   groupByDay,
   type TransactionFilter,
 } from "@/store/transaction-list";
-import { Colors, Spacing } from "@/theme";
+import { Colors, FontSize, Radius, Spacing } from "@/theme";
 import type { Transaction } from "@/types/finance";
+import { endOfDay, startOfMonth } from "@/utils/date";
+import { formatMoney } from "@/utils/format";
 
 import ActivityToolbar from "./activity-toolbar";
 import DaySectionHeader from "./day-section-header";
 import TransactionRow from "./transaction-row";
 
 /**
- * Activity tab: every transaction, newest first, grouped by day.
- * Users can search, filter by type, pull to refresh, tap a row to edit it
- * and long-press a row to delete it.
+ * Transactions tab: one month's expenses, newest first, grouped by day in
+ * white cards. Users can pick the month, search, show only recurring ones,
+ * pull to refresh, tap a row to edit it and long-press a row to delete it.
  */
 export default function ActivityScreen() {
   const router = useRouter();
@@ -39,13 +44,21 @@ export default function ActivityScreen() {
   const [filter, setFilter] = useState<TransactionFilter>("all");
   // Reference time for "Today" / "Yesterday" labels, fixed while the tab is mounted.
   const [now] = useState(() => new Date());
+  const [month, setMonth] = useState(() => startOfMonth(now));
 
   // Lookup table so each row can find its category in O(1).
   const categoryById = new Map(categories.map((category) => [category.id, category]));
 
-  const visible = filterTransactions(transactions, categories, { query, filter });
+  const monthRange = {
+    start: month,
+    end: endOfDay(new Date(month.getFullYear(), month.getMonth() + 1, 0)),
+  };
+  const inMonth = transactions.filter((transaction) => isInRange(transaction, monthRange));
+  const visible = filterTransactions(inMonth, categories, { query, filter });
   const sections = groupByDay(visible, now);
   const isFiltering = query.trim() !== "" || filter !== "all";
+  const spentInMonth = totalSpent(transactions, monthRange);
+  const monthName = MONTH_NAMES[month.getMonth()];
 
   /** Asks before deleting, since there is no undo yet. */
   function confirmDelete(transaction: Transaction) {
@@ -81,18 +94,27 @@ export default function ActivityScreen() {
     ) : (
       <EmptyState
         icon="receipt-outline"
-        title="No transactions yet"
-        message="Tap + to add your first expense."
+        title={`No expenses in ${monthName}`}
+        message="Tap + to add one, or pick another month."
       />
     );
   }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <HeaderBackdrop height={300} />
       <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">
-          Activity
-        </Text>
+        <View style={styles.titleRow}>
+          <View style={styles.titleText}>
+            <Text style={styles.title} accessibilityRole="header">
+              Transactions
+            </Text>
+            <Text style={styles.subtitle}>
+              {formatMoney(spentInMonth)} spent in {monthName}
+            </Text>
+          </View>
+          <MonthPicker value={month} onChange={setMonth} now={now} />
+        </View>
         <ActivityToolbar
           query={query}
           onQueryChange={setQuery}
@@ -111,15 +133,26 @@ export default function ActivityScreen() {
         renderSectionHeader={({ section }) => (
           <DaySectionHeader title={section.title} total={section.total} />
         )}
-        renderItem={({ item }) => (
-          <TransactionRow
-            transaction={item}
-            category={categoryById.get(item.categoryId)}
-            onPress={(tx) => router.push({ pathname: "/transaction/[id]", params: { id: tx.id } })}
-            onLongPress={confirmDelete}
-          />
+        renderItem={({ item, index, section }) => (
+          // Rows of one day share a white card: round the first and last.
+          <View
+            style={[
+              styles.dayCardRow,
+              index === 0 && styles.dayCardFirst,
+              index === section.data.length - 1 ? styles.dayCardLast : styles.dayCardDivider,
+            ]}
+          >
+            <TransactionRow
+              variant="plain"
+              transaction={item}
+              category={categoryById.get(item.categoryId)}
+              onPress={(tx) =>
+                router.push({ pathname: "/transaction/[id]", params: { id: tx.id } })
+              }
+              onLongPress={confirmDelete}
+            />
+          </View>
         )}
-        ItemSeparatorComponent={RowSeparator}
         ListEmptyComponent={renderEmpty()}
         // Pull down to reload from the server.
         refreshControl={
@@ -134,10 +167,10 @@ export default function ActivityScreen() {
   );
 }
 
-/** Vertical gap between rows (cheaper than margins on every row). */
-function RowSeparator() {
-  return <View style={styles.separator} />;
-}
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 
 const styles = StyleSheet.create({
   safeArea: {
@@ -145,21 +178,51 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   header: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-    gap: Spacing.md,
+    paddingHorizontal: 20,
+    paddingTop: Spacing.md,
+    gap: 14,
   },
   title: {
     color: Colors.text,
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: "800",
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.base,
+    marginTop: 2,
   },
   listContent: {
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: 20,
     paddingBottom: Spacing.xl,
     flexGrow: 1,
   },
-  separator: {
-    height: Spacing.sm,
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.md,
+  },
+  titleText: {
+    flex: 1,
+  },
+  dayCardRow: {
+    backgroundColor: Colors.surface,
+    paddingHorizontal: Spacing.xs,
+  },
+  dayCardFirst: {
+    borderTopLeftRadius: Radius.xl,
+    borderTopRightRadius: Radius.xl,
+    paddingTop: Spacing.xs,
+  },
+  dayCardLast: {
+    borderBottomLeftRadius: Radius.xl,
+    borderBottomRightRadius: Radius.xl,
+    paddingBottom: Spacing.xs,
+  },
+  dayCardDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
   },
 });

@@ -4,10 +4,7 @@ import {
   compareWithLastMonth,
   hasRecentSpending,
   monthlyTrend,
-  recurringPayments,
   spendingPace,
-  topCategories,
-  topMerchants,
 } from "@/features/insights/insights-logic";
 import { makeTransaction, testCategories } from "@/test-utils/fixtures";
 import type { Transaction } from "@/types/finance";
@@ -55,26 +52,6 @@ describe("biggestCategoryChanges", () => {
   });
 });
 
-describe("top lists", () => {
-  it("lists this month's categories by spend with their share", () => {
-    const top = topCategories(transactions, testCategories, NOW);
-    expect(top.map((t) => [t.category.name, t.spent])).toEqual([
-      ["Health", 2_000_000],
-      ["Groceries", 300_000],
-      ["Dining", 100_000],
-    ]);
-    expect(top[0].share).toBeCloseTo(2_000_000 / 2_400_000);
-  });
-
-  it("groups merchants case-insensitively and counts visits", () => {
-    expect(topMerchants(transactions, NOW)).toEqual([
-      { merchant: "Rent", spent: 2_000_000, count: 1 },
-      { merchant: "Reliance Fresh", spent: 300_000, count: 1 },
-      { merchant: "Swiggy", spent: 100_000, count: 2 },
-    ]);
-  });
-});
-
 describe("spendingPace", () => {
   it("projects everyday spending forward but counts recurring payments once", () => {
     const pace = spendingPace(transactions, NOW);
@@ -105,19 +82,6 @@ describe("busiestWeekday", () => {
       expense({ amount: 9_000_000, isRecurring: true, date: at(10, 2) }), // rent on a Monday
     ];
     expect(busiestWeekday(enough, NOW)).toEqual({ weekday: "Saturday", share: 200_000 / 350_000 });
-  });
-});
-
-describe("recurringPayments", () => {
-  it("lists recent recurring expenses, latest amount per merchant", () => {
-    const withOld = [
-      ...transactions,
-      expense({ merchant: "Rent", amount: 1_800_000, isRecurring: true, date: at(9, 3) }),
-      expense({ merchant: "Gym", amount: 150_000, isRecurring: true, date: at(7, 1) }), // too old
-    ];
-    expect(recurringPayments(withOld, testCategories, NOW).map((r) => [r.merchant, r.amount])).toEqual([
-      ["Rent", 2_000_000],
-    ]);
   });
 });
 

@@ -3,48 +3,37 @@ import { useState } from "react";
 import { useAuthStore } from "@/store/auth-store";
 import { useFinanceStore } from "@/store/finance-store";
 import {
-  buildSpendingSeries,
-  buildCategoryBreakdown,
-  getBudgetProgress,
   getMonthlyLimitProgress,
   getPeriodRange,
   percentChange,
   totalSpent,
-  type Period,
-  SPENDING_BUCKET_CAPTION,
 } from "@/store/selectors";
-import { Colors } from "@/theme";
 
-/** Everything the dashboard renders for the selected period, derived from the store. */
-export function useDashboardData(period: Period) {
+/** How many of the latest expenses the dashboard lists. */
+export const RECENT_COUNT = 4;
+
+/** Everything the dashboard shows, all for the current calendar month. */
+export function useDashboardData() {
   const transactions = useFinanceStore((state) => state.transactions);
-  const categories = useFinanceStore((state) => state.categories);
-  const budgets = useFinanceStore((state) => state.budgets);
   const monthlyLimit = useAuthStore((state) => state.user?.monthlyLimit ?? null);
 
-  // Captured once per mount so the period boundaries stay stable across re-renders.
+  // Captured once per mount so "this month" stays stable across re-renders.
   const [now] = useState(() => new Date());
 
-  const range = getPeriodRange(period, now);
-  const spent = totalSpent(transactions, range);
-  const previousSpent = totalSpent(transactions, range.previous);
-  const budgetProgress = getBudgetProgress(budgets, transactions, now);
+  const month = getPeriodRange("month", now);
+  const spent = totalSpent(transactions, month);
 
   return {
-    title: range.title,
-    comparisonLabel: range.comparisonLabel,
+    now,
     spent,
-    spentChange: percentChange(spent, previousSpent),
-    chart: buildSpendingSeries(transactions, period, range),
-    chartCaption: SPENDING_BUCKET_CAPTION[period],
-    breakdown: buildCategoryBreakdown(transactions, categories, range, {
-      othersColor: Colors.lavender,
-    }),
-    /** This calendar month against the overall limit (whatever period is shown); null if unset. */
+    /** % change against the same days of last month; null when last month had nothing. */
+    spentChange: percentChange(spent, totalSpent(transactions, month.previous)),
+    /** e.g. "November" */
+    previousMonth: month.comparisonLabel,
+    /** This month against the overall limit; null if no limit is set. */
     monthlyLimit: getMonthlyLimitProgress(monthlyLimit, transactions, now),
-    budgets: {
-      onTrack: budgetProgress.filter((item) => item.onTrack).length,
-      total: budgetProgress.length,
-    },
+    recent: [...transactions]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, RECENT_COUNT),
   };
 }

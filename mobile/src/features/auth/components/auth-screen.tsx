@@ -1,6 +1,6 @@
-import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -11,15 +11,15 @@ import {
   View,
   type TextInputInstance,
 } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import HeaderBackdrop from "@/components/layout/header-backdrop";
 import FormError from "@/components/ui/form-error";
-import GradientButton from "@/components/ui/gradient-button";
 import IconInput from "@/components/ui/icon-input";
-import SegmentedControl, { type SegmentOption } from "@/components/ui/segmented-control";
+import PrimaryButton from "@/components/ui/primary-button";
 import { useAuthStore } from "@/store/auth-store";
-import { showDialog } from "@/store/dialog-store";
-import { Colors, FontSize, Gradients, Spacing } from "@/theme";
+import { Colors, FontSize, Shadow, Spacing } from "@/theme";
 
 import type { AuthCredentials, AuthMode } from "../types";
 import { useAuthForm } from "../use-auth-form";
@@ -27,20 +27,27 @@ import {
   EMAIL_MAX_LENGTH,
   NAME_MAX_LENGTH,
   PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
 } from "../validation";
 import AuthModeLink from "./auth-mode-link";
-import BrandHeader from "./brand-header";
 import PasswordVisibilityToggle from "./password-visibility-toggle";
-import SocialSignIn, { type SocialProvider } from "./social-sign-in";
-
-const MODE_OPTIONS: SegmentOption<AuthMode>[] = [
-  { label: "Login", value: "login" },
-  { label: "Register", value: "register" },
-];
 
 const ROUTES: Record<AuthMode, "/(auth)/login" | "/(auth)/register"> = {
   login: "/(auth)/login",
   register: "/(auth)/register",
+};
+
+const COPY: Record<AuthMode, { title: string; subtitle: string; submit: string }> = {
+  login: {
+    title: "Welcome back",
+    subtitle: "Log in to see where your money went this month.",
+    submit: "Log in",
+  },
+  register: {
+    title: "Create your account",
+    subtitle: "Track every rupee by category, with a monthly limit that keeps you on course.",
+    submit: "Create account",
+  },
 };
 
 interface AuthScreenProps {
@@ -54,13 +61,14 @@ interface AuthScreenProps {
  * Responsibilities are split so this file only handles layout:
  *  - form state + submit flow  → `useAuthForm`
  *  - validation rules          → `validation.ts`
- *  - logo / social / footer    → small components in this folder
+ *  - footer link               → `AuthModeLink`
  */
 export default function AuthScreen({ mode }: AuthScreenProps) {
   const router = useRouter();
   const login = useAuthStore((state) => state.login);
   const register = useAuthStore((state) => state.register);
   const isLogin = mode === "login";
+  const copy = COPY[mode];
 
   const { values, setField, error, isSubmitting, submit } = useAuthForm(
     mode,
@@ -88,20 +96,6 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
     if (next !== mode) router.replace(ROUTES[next]);
   }
 
-  function handleForgotPassword() {
-    showDialog(
-      "Forgot password",
-      "Password reset isn't available yet. Please contact support to reset your password.",
-    );
-  }
-
-  function handleSocialSignIn(provider: SocialProvider) {
-    showDialog(
-      `${provider} sign-in`,
-      "This sign-in option will be introduced in a future release.",
-    );
-  }
-
   const passwordToggle = (
     <PasswordVisibilityToggle
       visible={showPassword}
@@ -110,15 +104,10 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
   );
 
   return (
-    <LinearGradient colors={Gradients.screen} locations={[0, 0.55, 1]} style={styles.flex}>
-      {/* Decorative purple glow along the bottom edge. */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={["transparent", "rgba(109, 40, 217, 0.12)", "rgba(76, 29, 149, 0.30)"]}
-        style={styles.bottomGlow}
-      />
+    <View style={styles.flex}>
+      <HeaderBackdrop height={420} />
 
-      <SafeAreaView style={styles.flex} edges={["top", "left", "right"]}>
+      <SafeAreaView style={styles.flex} edges={["top", "left", "right", "bottom"]}>
         {/* Pushes content up on iOS so the keyboard never covers the focused field. */}
         <KeyboardAvoidingView
           style={styles.flex}
@@ -130,112 +119,121 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.content}>
-              <BrandHeader />
+              {isLogin ? (
+                <View style={styles.appMark} accessible accessibilityLabel="Expense Tracker">
+                  <Ionicons name="wallet-outline" size={30} color={Colors.lemon} />
+                </View>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Back to log in"
+                  onPress={() => switchMode("login")}
+                  style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+                >
+                  <Ionicons name="chevron-back" size={22} color={Colors.text} />
+                </Pressable>
+              )}
 
-              <SegmentedControl
-                options={MODE_OPTIONS}
-                value={mode}
-                onChange={switchMode}
-                style={styles.segment}
-              />
+              <Text style={styles.title} accessibilityRole="header">
+                {copy.title}
+              </Text>
+              <Text style={styles.subtitle}>{copy.subtitle}</Text>
 
-              <View style={styles.form}>
+              <Animated.View entering={FadeInDown.duration(400)} style={styles.formCard}>
                 {/* Name is only collected when creating an account. */}
                 {!isLogin && (
-                  <IconInput
-                    icon="person-outline"
-                    value={values.name}
-                    onChangeText={(text) => setField("name", text)}
-                    placeholder="Full name"
-                    autoCapitalize="words"
-                    autoComplete="name"
-                    textContentType="name"
-                    maxLength={NAME_MAX_LENGTH}
-                    returnKeyType="next"
-                    submitBehavior="submit"
-                    onSubmitEditing={() => emailRef.current?.focus()}
-                  />
+                  <Field label="Full name">
+                    <IconInput
+                      icon="person-outline"
+                      value={values.name}
+                      onChangeText={(text) => setField("name", text)}
+                      placeholder="Full name"
+                      autoCapitalize="words"
+                      autoComplete="name"
+                      textContentType="name"
+                      maxLength={NAME_MAX_LENGTH}
+                      returnKeyType="next"
+                      submitBehavior="submit"
+                      onSubmitEditing={() => emailRef.current?.focus()}
+                    />
+                  </Field>
                 )}
 
-                <IconInput
-                  ref={emailRef}
-                  icon="mail-outline"
-                  value={values.email}
-                  onChangeText={(text) => setField("email", text)}
-                  placeholder="Email"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="email"
-                  textContentType="emailAddress"
-                  maxLength={EMAIL_MAX_LENGTH}
-                  returnKeyType="next"
-                  submitBehavior="submit"
-                  onSubmitEditing={() => passwordRef.current?.focus()}
-                />
-
-                <IconInput
-                  ref={passwordRef}
-                  icon="lock-closed-outline"
-                  value={values.password}
-                  onChangeText={(text) => setField("password", text)}
-                  placeholder="Password"
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  // Lets password managers fill (login) or suggest (register) a password.
-                  autoComplete={isLogin ? "current-password" : "new-password"}
-                  textContentType={isLogin ? "password" : "newPassword"}
-                  maxLength={PASSWORD_MAX_LENGTH}
-                  returnKeyType={isLogin ? "go" : "next"}
-                  submitBehavior={isLogin ? "blurAndSubmit" : "submit"}
-                  onSubmitEditing={() =>
-                    isLogin ? submit() : confirmPasswordRef.current?.focus()
-                  }
-                  accessory={passwordToggle}
-                />
-
-                {!isLogin && (
+                <Field label="Email">
                   <IconInput
-                    ref={confirmPasswordRef}
+                    ref={emailRef}
+                    icon="mail-outline"
+                    value={values.email}
+                    onChangeText={(text) => setField("email", text)}
+                    placeholder="Email"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="email"
+                    textContentType="emailAddress"
+                    maxLength={EMAIL_MAX_LENGTH}
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    onSubmitEditing={() => passwordRef.current?.focus()}
+                  />
+                </Field>
+
+                <Field
+                  label="Password"
+                  hint={isLogin ? undefined : `At least ${PASSWORD_MIN_LENGTH} characters`}
+                >
+                  <IconInput
+                    ref={passwordRef}
                     icon="lock-closed-outline"
-                    value={values.confirmPassword}
-                    onChangeText={(text) => setField("confirmPassword", text)}
-                    placeholder="Confirm password"
-                    // One toggle controls both fields so they stay consistent.
+                    value={values.password}
+                    onChangeText={(text) => setField("password", text)}
+                    placeholder="Password"
                     secureTextEntry={!showPassword}
                     autoCapitalize="none"
                     autoCorrect={false}
-                    autoComplete="new-password"
-                    textContentType="newPassword"
+                    // Lets password managers fill (login) or suggest (register) a password.
+                    autoComplete={isLogin ? "current-password" : "new-password"}
+                    textContentType={isLogin ? "password" : "newPassword"}
                     maxLength={PASSWORD_MAX_LENGTH}
-                    returnKeyType="go"
-                    onSubmitEditing={submit}
+                    returnKeyType={isLogin ? "go" : "next"}
+                    submitBehavior={isLogin ? "blurAndSubmit" : "submit"}
+                    onSubmitEditing={() =>
+                      isLogin ? submit() : confirmPasswordRef.current?.focus()
+                    }
+                    accessory={passwordToggle}
                   />
-                )}
+                </Field>
 
-                {isLogin && (
-                  <Pressable
-                    accessibilityRole="button"
-                    hitSlop={8}
-                    onPress={handleForgotPassword}
-                    style={styles.forgotPassword}
-                  >
-                    <Text style={styles.linkText}>Forgot password?</Text>
-                  </Pressable>
+                {!isLogin && (
+                  <Field label="Confirm password">
+                    <IconInput
+                      ref={confirmPasswordRef}
+                      icon="lock-closed-outline"
+                      value={values.confirmPassword}
+                      onChangeText={(text) => setField("confirmPassword", text)}
+                      placeholder="Confirm password"
+                      // One toggle controls both fields so they stay consistent.
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      autoComplete="new-password"
+                      textContentType="newPassword"
+                      maxLength={PASSWORD_MAX_LENGTH}
+                      returnKeyType="go"
+                      onSubmitEditing={submit}
+                    />
+                  </Field>
                 )}
 
                 <FormError message={error} />
 
-                <GradientButton
-                  label={isLogin ? "Login" : "Create Account"}
+                <PrimaryButton
+                  label={copy.submit}
                   onPress={submit}
                   loading={isSubmitting}
                   style={styles.submitButton}
                 />
-              </View>
-
-              {isLogin && <SocialSignIn onPress={handleSocialSignIn} />}
+              </Animated.View>
 
               <AuthModeLink
                 mode={mode}
@@ -245,51 +243,106 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </LinearGradient>
+    </View>
+  );
+}
+
+/** Small label above a field, with an optional hint underneath. */
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      {children}
+      {hint && (
+        <View style={styles.hintRow}>
+          <Ionicons name="checkmark" size={15} color={Colors.success} />
+          <Text style={styles.hint}>{hint}</Text>
+        </View>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
-  },
-  bottomGlow: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 120,
+    backgroundColor: Colors.background,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 27,
-    paddingTop: Spacing.md,
-    paddingBottom: 35,
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.xxl,
+    paddingBottom: Spacing.xl,
   },
   // Caps the width on tablets / web so the form doesn't stretch edge to edge.
   content: {
+    flex: 1,
     width: "100%",
     maxWidth: 430,
     alignSelf: "center",
   },
-  segment: {
-    marginTop: Spacing.xxl,
+  appMark: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    backgroundColor: Colors.charcoal,
+    alignItems: "center",
+    justifyContent: "center",
+    borderBottomWidth: 4,
+    borderBottomColor: Colors.primary,
+    ...Shadow.raised,
   },
-  form: {
-    marginTop: 29,
-    gap: 15,
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    ...Shadow.card,
   },
-  forgotPassword: {
-    alignSelf: "flex-end",
-    marginTop: -3,
-    marginBottom: 3,
+  pressed: {
+    opacity: 0.75,
   },
-  linkText: {
-    color: Colors.primaryLight,
+  title: {
+    marginTop: 28,
+    color: Colors.text,
+    fontSize: 32,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+  },
+  subtitle: {
+    marginTop: Spacing.sm,
+    color: Colors.textSecondary,
+    fontSize: FontSize.base,
+    lineHeight: 22,
+  },
+  formCard: {
+    marginTop: 28,
+    padding: 20,
+    gap: Spacing.lg,
+    borderRadius: 28,
+    backgroundColor: Colors.surface,
+    ...Shadow.card,
+  },
+  field: {
+    gap: Spacing.sm,
+  },
+  fieldLabel: {
+    color: Colors.textSecondary,
     fontSize: FontSize.md,
     fontWeight: "600",
   },
+  hintRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  hint: {
+    color: Colors.textMuted,
+    fontSize: FontSize.md,
+  },
   submitButton: {
-    marginTop: 5,
+    marginTop: Spacing.sm,
   },
 });

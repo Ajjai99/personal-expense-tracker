@@ -1,5 +1,6 @@
+import { CATEGORY_ICON_NAMES } from "@/components/ui/category-icon";
 import { Colors } from "@/theme";
-import type { Account, Category, IconName, Transaction } from "@/types/finance";
+import type { Account, Category, CategoryIconName, Transaction } from "@/types/finance";
 
 /*
  * Pure rules for the Manage Accounts / Manage Categories screens.
@@ -9,16 +10,7 @@ import type { Account, Category, IconName, Transaction } from "@/types/finance";
 export const NAME_MAX_LENGTH = 50;
 
 /** Icons offered when creating or editing a category. */
-export const CATEGORY_ICONS: IconName[] = [
-  "restaurant-outline", "cafe-outline", "cart-outline", "basket-outline",
-  "bus-outline", "car-outline", "airplane-outline", "bag-handle-outline",
-  "shirt-outline", "home-outline", "flash-outline", "water-outline",
-  "wifi-outline", "phone-portrait-outline", "heart-outline", "medkit-outline",
-  "fitness-outline", "film-outline", "game-controller-outline", "musical-notes-outline",
-  "book-outline", "school-outline", "gift-outline", "paw-outline",
-  "briefcase-outline", "laptop-outline", "trending-up-outline", "cash-outline",
-  "card-outline", "business-outline", "pricetag-outline", "add-circle-outline",
-];
+export const CATEGORY_ICONS: CategoryIconName[] = CATEGORY_ICON_NAMES;
 
 /** Colours offered for categories, all readable on the dark background. */
 export const CATEGORY_COLORS: string[] = [

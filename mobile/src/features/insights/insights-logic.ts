@@ -21,8 +21,6 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 /** Spending patterns need a little history before they mean anything. */
 const MIN_EXPENSES_FOR_PATTERN = 5;
 const PATTERN_LOOKBACK_DAYS = 90;
-/** A recurring payment counts as "current" if it was paid within this window. */
-const RECURRING_LOOKBACK_DAYS = 45;
 
 function expensesIn(transactions: Transaction[], range: DateRange): Transaction[] {
   return transactions.filter((tx) => isInRange(tx, range));
@@ -94,55 +92,6 @@ export function biggestCategoryChanges(
     .slice(0, limit);
 }
 
-// --- Top lists ------------------------------------------------------------------
-
-export interface TopCategory {
-  category: Category;
-  spent: Paise;
-  /** Share of this month's spending, 0–1. */
-  share: number;
-}
-
-export function topCategories(
-  transactions: Transaction[],
-  categories: Category[],
-  now: Date,
-  limit = 5,
-): TopCategory[] {
-  const expenses = expensesIn(transactions, getPeriodRange("month", now));
-  const total = sum(expenses);
-  if (total === 0) return [];
-
-  return categories
-    .map((category) => {
-      const spent = sum(expenses.filter((tx) => tx.categoryId === category.id));
-      return { category, spent, share: spent / total };
-    })
-    .filter((row) => row.spent > 0)
-    .sort((a, b) => b.spent - a.spent)
-    .slice(0, limit);
-}
-
-export interface TopMerchant {
-  /** As first written by the user, e.g. "Swiggy". */
-  merchant: string;
-  spent: Paise;
-  count: number;
-}
-
-/** Where the money went this month, grouping merchant names case-insensitively. */
-export function topMerchants(transactions: Transaction[], now: Date, limit = 5): TopMerchant[] {
-  const groups = new Map<string, TopMerchant>();
-  for (const tx of expensesIn(transactions, getPeriodRange("month", now))) {
-    const key = tx.merchant.trim().toLowerCase();
-    const group = groups.get(key) ?? { merchant: tx.merchant.trim(), spent: 0, count: 0 };
-    group.spent += tx.amount;
-    group.count += 1;
-    groups.set(key, group);
-  }
-  return [...groups.values()].sort((a, b) => b.spent - a.spent).slice(0, limit);
-}
-
 // --- Pace and forecast ------------------------------------------------------------
 
 export interface SpendingPace {
@@ -194,45 +143,6 @@ export function busiestWeekday(transactions: Transaction[], now: Date): WeekdayP
 
   const best = totals.indexOf(Math.max(...totals));
   return { weekday: WEEKDAYS[best], share: totals[best] / sum(everyday) };
-}
-
-// --- Recurring payments ----------------------------------------------------------
-
-export interface RecurringPayment {
-  merchant: string;
-  /** Most recent amount paid. */
-  amount: Paise;
-  category?: Category;
-  lastPaid: string;
-}
-
-/** Recurring expenses paid recently (rent, subscriptions, passes), one per merchant. */
-export function recurringPayments(
-  transactions: Transaction[],
-  categories: Category[],
-  now: Date,
-): RecurringPayment[] {
-  const since = addDays(startOfDay(now), -RECURRING_LOOKBACK_DAYS);
-  const categoryById = new Map(categories.map((c) => [c.id, c]));
-  const latestByMerchant = new Map<string, Transaction>();
-
-  for (const tx of transactions) {
-    if (!tx.isRecurring) continue;
-    const date = new Date(tx.date);
-    if (date < since || date > endOfDay(now)) continue;
-    const key = tx.merchant.trim().toLowerCase();
-    const known = latestByMerchant.get(key);
-    if (!known || tx.date > known.date) latestByMerchant.set(key, tx);
-  }
-
-  return [...latestByMerchant.values()]
-    .map((tx) => ({
-      merchant: tx.merchant.trim(),
-      amount: tx.amount,
-      category: categoryById.get(tx.categoryId),
-      lastPaid: tx.date,
-    }))
-    .sort((a, b) => b.amount - a.amount);
 }
 
 // --- Trend ----------------------------------------------------------------------

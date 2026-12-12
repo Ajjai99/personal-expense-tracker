@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import ScreenHeader, { useGoBack } from "@/components/layout/screen-header";
 import DatePickerSheet from "@/components/ui/date-picker-sheet";
 import FormError from "@/components/ui/form-error";
-import GradientButton from "@/components/ui/gradient-button";
+import PrimaryButton from "@/components/ui/primary-button";
 import OptionSheet from "@/components/ui/option-sheet";
 import { toApiError } from "@/services/api-error";
 import { showDialog } from "@/store/dialog-store";
@@ -198,8 +198,12 @@ export default function TransactionFormScreen({ transaction }: TransactionFormSc
               value={form.isRecurring}
               onValueChange={() => dispatch({ type: "toggleRecurring" })}
               accessibilityLabel="Recurring"
-              trackColor={{ true: Colors.primary, false: Colors.progressTrack }}
-              thumbColor={Colors.text}
+              trackColor={{ true: Colors.primaryLight, false: Colors.switchTrackOff }}
+              // iOS ignores trackColor.false for the fill: without this the off
+              // track is see-through and the white thumb vanishes on the white row.
+              ios_backgroundColor={Colors.switchTrackOff}
+              thumbColor={Colors.surface}
+              style={styles.switch}
             />
           </FormRow>
         </View>
@@ -211,7 +215,7 @@ export default function TransactionFormScreen({ transaction }: TransactionFormSc
           onClear={() => dispatch({ type: "clearAmount" })}
         />
         <FormError message={saveError} />
-        <GradientButton
+        <PrimaryButton
           label={isEditing ? "Save changes" : "Add Expense"}
           onPress={() => void handleSubmit()}
           disabled={!canSubmit}
@@ -257,6 +261,13 @@ const styles = StyleSheet.create({
   },
   switchSpacer: {
     flex: 1,
+  },
+  switch: {
+    // Centre it in the row on both platforms; Android's default margins
+    // otherwise push it off the right edge the other rows line up to.
+    alignSelf: "center",
+    marginVertical: 0,
+    marginRight: 0,
   },
   noteInput: {
     flex: 1,

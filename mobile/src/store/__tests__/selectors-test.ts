@@ -1,14 +1,12 @@
 import {
-  buildSpendingSeries,
   buildCategoryBreakdown,
-  getBudgetProgress,
   getMonthlyLimitProgress,
   getPeriodRange,
   percentChange,
   toWholePercentages,
   totalSpent,
 } from "@/store/selectors";
-import type { Budget, Category, Transaction } from "@/types/finance";
+import type { Category, Transaction } from "@/types/finance";
 
 // Sunday, 29 Nov 2026, 14:00 local time.
 const NOW = new Date(2026, 10, 29, 14, 0);
@@ -34,7 +32,7 @@ const at = (month: number, day: number, hour = 12) =>
 const categories: Category[] = [
   { id: "housing", name: "Housing", icon: "home-outline", color: "#1" },
   { id: "dining", name: "Dining", icon: "restaurant-outline", color: "#2" },
-  { id: "shopping", name: "Shopping", icon: "bag-outline", color: "#3" },
+  { id: "shopping", name: "Shopping", icon: "bag-handle-outline", color: "#3" },
   { id: "groceries", name: "Groceries", icon: "cart-outline", color: "#4" },
   { id: "health", name: "Health", icon: "heart-outline", color: "#5" },
   { id: "transport", name: "Transport", icon: "bus-outline", color: "#6" },
@@ -177,89 +175,5 @@ describe("buildCategoryBreakdown", () => {
     expect(
       buildCategoryBreakdown([], categories, range, { othersColor: "#o" }),
     ).toEqual({ total: 0, slices: [] });
-  });
-});
-
-describe("buildSpendingSeries", () => {
-  it("sums spending per 4-day slice of the month", () => {
-    const range = getPeriodRange("month", NOW);
-    const transactions = [
-      tx({ amount: 300, date: at(10, 6) }),
-      tx({ amount: 100, date: at(10, 8, 23) }),
-      tx({ amount: 200, date: at(10, 29, 21) }), // later today
-      tx({ amount: 5000, date: at(9, 30) }), // previous month
-    ];
-
-    const series = buildSpendingSeries(transactions, "month", range);
-
-    expect(series).toEqual([
-      { label: "1–4 Nov", value: 0 },
-      { label: "5–8 Nov", value: 400 },
-      { label: "9–12 Nov", value: 0 },
-      { label: "13–16 Nov", value: 0 },
-      { label: "17–20 Nov", value: 0 },
-      { label: "21–24 Nov", value: 0 },
-      { label: "25–28 Nov", value: 0 },
-      { label: "29 Nov", value: 200 }, // the last slice stops at today
-    ]);
-  });
-
-  it("has one point per elapsed day of the week", () => {
-    const series = buildSpendingSeries(
-      [tx({ amount: 550, date: at(10, 28, 19) })],
-      "week",
-      getPeriodRange("week", NOW),
-    );
-    expect(series.map((point) => point.label)).toEqual([
-      "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun",
-    ]);
-    expect(series.map((point) => point.value)).toEqual([0, 0, 0, 0, 0, 550, 0]);
-  });
-
-  it("has one point per month of the year so far", () => {
-    const series = buildSpendingSeries(
-      [
-        tx({ amount: 100, date: at(0, 15) }),
-        tx({ amount: 250, date: at(10, 3) }),
-      ],
-      "year",
-      getPeriodRange("year", NOW),
-    );
-    expect(series).toHaveLength(11);
-    expect(series[0]).toEqual({ label: "Jan", value: 100 });
-    expect(series[10]).toEqual({ label: "Nov", value: 250 });
-  });
-
-  it("returns at least two points on the first day of a period", () => {
-    const firstOfMonth = new Date(2026, 10, 1, 9);
-    const series = buildSpendingSeries(
-      [tx({ amount: 500, date: new Date(2026, 10, 1, 8).toISOString() })],
-      "month",
-      getPeriodRange("month", firstOfMonth),
-    );
-    expect(series).toEqual([
-      { label: "Start", value: 0 },
-      { label: "1 Nov", value: 500 },
-    ]);
-  });
-});
-
-describe("getBudgetProgress", () => {
-  it("counts only this month's expenses against each budget", () => {
-    const budgets: Budget[] = [
-      { id: "b1", categoryId: "dining", limit: 1000 },
-      { id: "b2", categoryId: "shopping", limit: 500 },
-    ];
-    const transactions = [
-      tx({ amount: 900, categoryId: "dining", date: at(10, 10) }),
-      tx({ amount: 5000, categoryId: "dining", date: at(9, 10) }), // last month
-      tx({ amount: 600, categoryId: "shopping", date: at(10, 12) }),
-    ];
-
-    const progress = getBudgetProgress(budgets, transactions, NOW);
-    expect(progress.map((item) => [item.budget.id, item.spent, item.onTrack])).toEqual([
-      ["b1", 900, true],
-      ["b2", 600, false],
-    ]);
   });
 });

@@ -1,53 +1,35 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import Card from "@/components/ui/card";
+import HeaderBackdrop from "@/components/layout/header-backdrop";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
-import SegmentedControl, { type SegmentOption } from "@/components/ui/segmented-control";
-import { useAuthStore } from "@/store/auth-store";
+import TransactionRow from "@/features/activity/components/transaction-row";
 import { showDialog } from "@/store/dialog-store";
 import { useFinanceStore } from "@/store/finance-store";
-import type { Period } from "@/store/selectors";
 import { Colors, FontSize, Spacing } from "@/theme";
+import { formatWeekdayDate } from "@/utils/date";
 import { formatMoney } from "@/utils/format";
 
 import { useDashboardData } from "../use-dashboard-data";
-import BudgetStatusCard from "./budget-status-card";
 import DashboardHeader from "./dashboard-header";
-import GettingStartedCard from "./getting-started-card";
-import SpendingChart from "./spending-chart";
-import SpendingDonut from "./spending-donut";
-import SummaryCard from "./summary-card";
-import TrendBadge from "./trend-badge";
-
-const PERIOD_OPTIONS: SegmentOption<Period>[] = [
-  { label: "Week", value: "week" },
-  { label: "Month", value: "month" },
-  { label: "Year", value: "year" },
-];
+import MonthlyLimitCard from "./monthly-limit-card";
 
 /**
- * Home tab: total spent with a chart, the monthly limit, spending breakdown
- * and budget status for the selected period.
- *
- * All numbers come from `useDashboardData`; this component only lays them out.
+ * Home tab, kept to four things: header (settings, date, notifications), what
+ * was spent this month with the change from last month, the monthly limit, and
+ * the latest expenses.
  */
 export default function DashboardScreen() {
   const router = useRouter();
-  const userName = useAuthStore((state) => state.user?.name ?? "");
   const status = useFinanceStore((state) => state.status);
   const error = useFinanceStore((state) => state.error);
   const isRefreshing = useFinanceStore((state) => state.isRefreshing);
   const load = useFinanceStore((state) => state.load);
-  const hasTransactions = useFinanceStore((state) => state.transactions.length > 0);
-  const [period, setPeriod] = useState<Period>("month");
-  // `null` means "follow the latest point", which also tracks newly added data.
-  const [selectedPoint, setSelectedPoint] = useState<number | null>(null);
+  const categories = useFinanceStore((state) => state.categories);
 
-  const data = useDashboardData(period);
+  const data = useDashboardData();
 
   // First load in progress, or it failed with nothing to show yet.
   if (status === "idle" || status === "loading" || status === "error") {
@@ -62,10 +44,7 @@ export default function DashboardScreen() {
     );
   }
 
-  function handlePeriodChange(next: Period) {
-    setPeriod(next);
-    setSelectedPoint(null);
-  }
+  const categoryById = new Map(categories.map((category) => [category.id, category]));
 
   function handleNotificationsPress() {
     showDialog("Notifications", "Notifications will be available in a future release.");
@@ -73,6 +52,7 @@ export default function DashboardScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <HeaderBackdrop height={380} />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -85,81 +65,76 @@ export default function DashboardScreen() {
           />
         }
       >
-        <DashboardHeader name={userName} onNotificationsPress={handleNotificationsPress} />
-
-        {/* New accounts: point to the first useful actions instead of a page of zeros. */}
-        {!hasTransactions && <GettingStartedCard hasBudgets={data.budgets.total > 0} />}
-
-        {/* Total spent headline + trend, then a chart of spending over the period */}
-        <View style={styles.cashFlowSection}>
-          <Text style={styles.eyebrow}>SPENT · {data.title}</Text>
-
-          <View style={styles.amountRow}>
-            <Text style={styles.netAmount}>{formatMoney(data.spent)}</Text>
-            {data.spentChange !== null && (
-              <TrendBadge change={data.spentChange} comparisonLabel={data.comparisonLabel} />
-            )}
-          </View>
-
-          <SpendingChart
-            data={data.chart}
-            caption={data.chartCaption}
-            selectedIndex={selectedPoint ?? data.chart.length - 1}
-            onSelect={setSelectedPoint}
-          />
-        </View>
-
-        <SegmentedControl
-          size="sm"
-          options={PERIOD_OPTIONS}
-          value={period}
-          onChange={handlePeriodChange}
-          style={styles.periodSelector}
+        <DashboardHeader
+          dateLabel={formatWeekdayDate(data.now)}
+          onSettingsPress={() => router.navigate("/(tabs)/profile")}
+          onNotificationsPress={handleNotificationsPress}
         />
 
-        {/* This month against the overall limit, or a nudge to set one. */}
-        <View style={styles.summaryRow}>
-          {data.monthlyLimit ? (
-            <SummaryCard
-              title={
-                data.monthlyLimit.remaining >= 0
-                  ? `Left of ${formatMoney(data.monthlyLimit.limit)} this month`
-                  : `Over your ${formatMoney(data.monthlyLimit.limit)} limit`
-              }
-              amount={Math.abs(data.monthlyLimit.remaining)}
-              icon="flag-outline"
-              color={data.monthlyLimit.remaining >= 0 ? Colors.success : Colors.danger}
-              progress={data.monthlyLimit.ratio * 100}
-              tintAmount
-            />
-          ) : (
+        {/* This month's spend and how it compares with last month */}
+        <View style={styles.hero}>
+          <Text style={styles.heroLabel}>This month&apos;s spend</Text>
+          <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>
+            {formatMoney(data.spent)}
+          </Text>
+          {data.spentChange !== null && data.spentChange !== 0 && (
+            <SpendChange change={data.spentChange} previousMonth={data.previousMonth} />
+          )}
+        </View>
+
+        <MonthlyLimitCard
+          progress={data.monthlyLimit}
+          onPress={() => router.push("/monthly-limit")}
+        />
+
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            Recent expenses
+          </Text>
+          {data.recent.length > 0 && (
             <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Set a monthly spending limit"
-              onPress={() => router.push("/edit-profile")}
-              style={({ pressed }) => [styles.limitPrompt, pressed && styles.pressed]}
+              accessibilityRole="link"
+              hitSlop={8}
+              onPress={() => router.navigate("/(tabs)/activity")}
             >
-              <Ionicons name="flag-outline" size={18} color={Colors.primaryLight} />
-              <Text style={styles.limitPromptText}>Set a monthly spending limit</Text>
-              <Ionicons name="chevron-forward" size={16} color={Colors.icon} />
+              <Text style={styles.seeAll}>See all</Text>
             </Pressable>
           )}
         </View>
 
-        <Text style={styles.sectionTitle} accessibilityRole="header">
-          Expenses Breakdown
-        </Text>
-        <Card style={styles.donutCard}>
-          <SpendingDonut total={data.breakdown.total} categories={data.breakdown.slices} />
-        </Card>
-
-        <BudgetStatusCard
-          onTrack={data.budgets.onTrack}
-          total={data.budgets.total}
-          onPress={() => router.push("/budgets")}
-        />
+        {data.recent.length > 0 ? (
+          <View style={styles.recentList}>
+            {data.recent.map((transaction) => (
+              <TransactionRow
+                key={transaction.id}
+                transaction={transaction}
+                category={categoryById.get(transaction.categoryId)}
+                showDate
+                onPress={(tx) =>
+                  router.push({ pathname: "/transaction/[id]", params: { id: tx.id } })
+                }
+              />
+            ))}
+          </View>
+        ) : (
+          <Text style={styles.empty}>No expenses yet. Tap + to add your first one.</Text>
+        )}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** "12% less than November" in green, or "8% more than November" in red. */
+function SpendChange({ change, previousMonth }: { change: number; previousMonth: string }) {
+  const isUp = change > 0;
+  const color = isUp ? Colors.danger : Colors.success;
+  const text = `${Math.abs(change)}% ${isUp ? "more" : "less"} than ${previousMonth}`;
+
+  return (
+    <View style={styles.change} accessible accessibilityLabel={text}>
+      <Ionicons name={isUp ? "trending-up" : "trending-down"} size={16} color={color} />
+      <Text style={[styles.changeText, { color }]}>{text}</Text>
+    </View>
   );
 }
 
@@ -169,72 +144,59 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   scrollContent: {
-    paddingHorizontal: 15,
-    paddingTop: 9,
-    // Just enough to clear the tab bar's shadow; more leaves a visible gap.
-    paddingBottom: Spacing.xs,
+    paddingHorizontal: 20,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xl,
   },
-  cashFlowSection: {
-    marginBottom: 7,
+  hero: {
+    alignItems: "center",
+    marginTop: 28,
+    marginBottom: Spacing.xl,
   },
-  eyebrow: {
+  heroLabel: {
     color: Colors.textSecondary,
-    fontSize: FontSize.sm,
-    letterSpacing: 1.1,
+    fontSize: FontSize.base - 1,
     fontWeight: "500",
   },
-  amountRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 9,
-    marginTop: 7,
-  },
-  netAmount: {
+  heroAmount: {
     color: Colors.text,
-    fontSize: FontSize.display,
+    fontSize: 42,
     fontWeight: "800",
     letterSpacing: -1,
+    marginTop: 6,
   },
-  periodSelector: {
-    marginBottom: 13,
-  },
-  summaryRow: {
-    flexDirection: "row",
-    gap: 7,
-    marginBottom: Spacing.lg,
-  },
-  limitPrompt: {
-    flex: 1,
+  change: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
+    gap: 6,
+    marginTop: Spacing.sm,
   },
-  pressed: {
-    backgroundColor: Colors.surfaceElevated,
-  },
-  limitPromptText: {
-    flex: 1,
-    color: Colors.text,
+  changeText: {
     fontSize: FontSize.md,
     fontWeight: "600",
   },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 26,
+    marginBottom: Spacing.md,
+  },
   sectionTitle: {
     color: Colors.text,
-    fontSize: FontSize.base,
+    fontSize: 18,
     fontWeight: "700",
-    marginBottom: 9,
-    letterSpacing: 0.1,
   },
-  donutCard: {
-    borderRadius: 18,
-    paddingHorizontal: 10,
-    paddingVertical: 13,
-    marginBottom: 14,
+  seeAll: {
+    color: Colors.primaryLight,
+    fontSize: FontSize.base - 1,
+    fontWeight: "600",
+  },
+  recentList: {
+    gap: 10,
+  },
+  empty: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.base - 1,
   },
 });

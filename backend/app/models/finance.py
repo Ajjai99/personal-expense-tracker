@@ -34,7 +34,8 @@ class Category(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(50))
-    # Ionicons glyph name used by the mobile app, e.g. "restaurant-outline".
+    # Icon key the mobile app maps to a Phosphor icon, e.g. "restaurant-outline"
+    # (see mobile/src/components/ui/category-icon.tsx).
     icon: Mapped[str] = mapped_column(String(50))
     # Hex colour, e.g. "#A855F7".
     color: Mapped[str] = mapped_column(String(7))

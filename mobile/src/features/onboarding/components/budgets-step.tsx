@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
+import CategoryIcon from "@/components/ui/category-icon";
 import { Colors, FontSize, Radius, Spacing } from "@/theme";
 import type { Paise } from "@/types/finance";
 import { formatMoney } from "@/utils/format";
@@ -41,7 +42,7 @@ export default function BudgetsStep({ rows, monthlyLimit, onToggle, onLimitChang
               color={row.selected ? Colors.primaryLight : Colors.icon}
             />
             <View style={[styles.iconTile, { backgroundColor: `${row.color}26` }]}>
-              <Ionicons name={row.icon} size={18} color={row.color} />
+              <CategoryIcon name={row.icon} size={20} color={row.color} />
             </View>
             <Text style={styles.name} numberOfLines={1}>
               {row.name}

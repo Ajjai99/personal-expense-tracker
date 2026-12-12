@@ -1,11 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 
-import { Colors, FontSize, Gradients } from "@/theme";
+import { Colors, FontSize, Shadow } from "@/theme";
+import { selectionFeedback, tapFeedback } from "@/utils/haptics";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -19,12 +24,7 @@ interface TabItem {
 
 const leftTabs: TabItem[] = [
   { name: "dashboard", label: "Home", icon: "home-outline", activeIcon: "home" },
-  {
-    name: "activity",
-    label: "Activity",
-    icon: "document-text-outline",
-    activeIcon: "document-text",
-  },
+  { name: "activity", label: "Transactions", icon: "list-outline", activeIcon: "list" },
 ];
 
 const rightTabs: TabItem[] = [
@@ -34,9 +34,10 @@ const rightTabs: TabItem[] = [
     icon: "stats-chart-outline",
     activeIcon: "stats-chart",
   },
-  { name: "profile", label: "Profile", icon: "person-outline", activeIcon: "person" },
+  { name: "profile", label: "Account", icon: "person-outline", activeIcon: "person" },
 ];
 
+/** White bar with rounded top corners and a raised lemon "+" in the middle. */
 export default function CustomTabBar({
   state,
   emitter,
@@ -59,6 +60,7 @@ export default function CustomTabBar({
       });
 
       if (!isFocused && !event.defaultPrevented) {
+        selectionFeedback();
         navigateToTab(route.key);
       }
     };
@@ -74,10 +76,13 @@ export default function CustomTabBar({
       >
         <Ionicons
           name={isFocused ? item.activeIcon : item.icon}
-          size={21}
+          size={22}
           color={isFocused ? Colors.primaryLight : Colors.textMuted}
         />
-        <Text style={[styles.tabLabel, isFocused && styles.activeTabLabel]}>
+        <Text
+          style={[styles.tabLabel, isFocused && styles.activeTabLabel]}
+          numberOfLines={1}
+        >
           {item.label}
         </Text>
       </Pressable>
@@ -85,28 +90,43 @@ export default function CustomTabBar({
   };
 
   return (
-    <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+    <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       <View style={styles.row}>
         {leftTabs.map(renderTab)}
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add transaction"
-          onPress={() => router.push("/add-expense")}
-          style={({ pressed }) => [styles.addButtonWrapper, pressed && styles.pressed]}
-        >
-          <LinearGradient
-            colors={Gradients.primary}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.addButton}
-          >
-            <Ionicons name="add" size={34} color={Colors.text} />
-          </LinearGradient>
-        </Pressable>
-
+        <AddButton
+          onPress={() => {
+            tapFeedback();
+            router.push("/add-expense");
+          }}
+        />
         {rightTabs.map(renderTab)}
       </View>
+    </View>
+  );
+}
+
+/** Lemon circle that springs down a little while pressed. */
+function AddButton({ onPress }: { onPress: () => void }) {
+  const scale = useSharedValue(1);
+  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+
+  return (
+    <View style={styles.addSlot}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Add transaction"
+        onPress={onPress}
+        onPressIn={() => {
+          scale.set(withSpring(0.9, { damping: 15, stiffness: 300 }));
+        }}
+        onPressOut={() => {
+          scale.set(withSpring(1, { damping: 12, stiffness: 250 }));
+        }}
+      >
+        <Animated.View style={[styles.addButton, animatedStyle]}>
+          <Ionicons name="add" size={32} color={Colors.charcoal} />
+        </Animated.View>
+      </Pressable>
     </View>
   );
 }
@@ -114,12 +134,17 @@ export default function CustomTabBar({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: Colors.tabBar,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    paddingTop: 8,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 10,
+    shadowColor: Colors.charcoal,
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: -6 },
+    elevation: 12,
   },
   row: {
-    height: 57,
+    height: 54,
     flexDirection: "row",
     alignItems: "center",
   },
@@ -130,35 +155,31 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.7,
   },
   tabLabel: {
     color: Colors.textMuted,
-    fontSize: FontSize.xxs,
-    fontWeight: "500",
+    fontSize: FontSize.xs,
+    fontWeight: "600",
   },
   activeTabLabel: {
     color: Colors.primaryLight,
     fontWeight: "700",
   },
-  addButtonWrapper: {
-    width: 61,
+  addSlot: {
+    width: 72,
     alignItems: "center",
-    justifyContent: "center",
-    marginTop: -22,
   },
   addButton: {
-    width: 55,
-    height: 55,
-    borderRadius: 28,
+    width: 62,
+    height: 62,
+    marginTop: -36,
+    borderRadius: 31,
+    borderWidth: 5,
+    borderColor: Colors.background,
+    backgroundColor: Colors.lemon,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 2,
-    borderColor: "#D3B3FF",
-    elevation: 10,
-    shadowColor: Colors.primary,
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
+    ...Shadow.raised,
   },
 });

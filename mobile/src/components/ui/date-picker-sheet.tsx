@@ -92,7 +92,7 @@ function IosDatePicker({ visible, value, maximumDate, onChange, onClose }: DateP
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    backgroundColor: Colors.overlay,
   },
   sheet: {
     backgroundColor: Colors.surface,

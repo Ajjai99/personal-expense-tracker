@@ -58,7 +58,7 @@ describe("Login", () => {
 
     await typeInto("Email", "not-an-email");
     await typeInto("Password", "whatever");
-    await pressButton("Login");
+    await pressButton("Log in");
 
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(screen.getByText("Please enter a valid email address.")).toBeTruthy();
@@ -69,7 +69,7 @@ describe("Login", () => {
   it("clears the error as soon as the user edits a field", async () => {
     await renderRouter("src/app", { initialUrl: "/login" });
 
-    await pressButton("Login");
+    await pressButton("Log in");
     expect(screen.getByText("Please enter your email address.")).toBeTruthy();
 
     await typeInto("Email", "a");
@@ -82,7 +82,7 @@ describe("Login", () => {
 
     await typeInto("Email", " Ajjai@Example.com ");
     await typeInto("Password", "short"); // length is not checked at login
-    await pressButton("Login");
+    await pressButton("Log in");
 
     expect(auth.login).toHaveBeenCalledWith({
       email: "ajjai@example.com",
@@ -91,7 +91,7 @@ describe("Login", () => {
     });
     expect(storage.saveRefreshToken).toHaveBeenCalledWith("refresh-1");
     expect(router.getPathname()).toBe("/dashboard");
-    expect(screen.getByText("Hi, Ajjai 👋")).toBeTruthy();
+    expect(screen.getByText("This month's spend")).toBeTruthy();
     expect(finance.fetchAllTransactions).toHaveBeenCalled();
   });
 
@@ -101,7 +101,7 @@ describe("Login", () => {
 
     await typeInto("Email", "ajjai@example.com");
     await typeInto("Password", "wrong-password");
-    await pressButton("Login");
+    await pressButton("Log in");
 
     expect(screen.getByText("Incorrect email or password.")).toBeTruthy();
     expect(router.getPathname()).toBe("/login");
@@ -111,7 +111,7 @@ describe("Login", () => {
   it("switches to Register from the footer link", async () => {
     const router = await renderRouter("src/app", { initialUrl: "/login" });
 
-    await fireEvent.press(screen.getByRole("link", { name: "Sign Up" }));
+    await fireEvent.press(screen.getByRole("link", { name: "Create an account" }));
 
     expect(router.getPathname()).toBe("/register");
     expect(screen.getByPlaceholderText("Full name")).toBeTruthy();
@@ -132,7 +132,7 @@ describe("Register", () => {
     await typeInto("Email", "ajjai@example.com");
     await typeInto("Password", password);
     await typeInto("Confirm password", confirm);
-    await pressButton("Create Account");
+    await pressButton("Create account");
   }
 
   it("requires matching passwords", async () => {

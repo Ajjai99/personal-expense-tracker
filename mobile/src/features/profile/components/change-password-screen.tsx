@@ -12,7 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import ScreenHeader from "@/components/layout/screen-header";
 import FormError from "@/components/ui/form-error";
-import GradientButton from "@/components/ui/gradient-button";
+import PrimaryButton from "@/components/ui/primary-button";
 import IconInput from "@/components/ui/icon-input";
 import PasswordVisibilityToggle from "@/features/auth/components/password-visibility-toggle";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/features/auth/validation";
@@ -118,7 +118,7 @@ export default function ChangePasswordScreen() {
           ))}
 
           <FormError message={error} />
-          <GradientButton
+          <PrimaryButton
             label="Change password"
             onPress={() => void handleSubmit()}
             loading={isSaving}

@@ -1,11 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Colors, FontSize, Radius, Spacing } from "@/theme";
-import type { IconName } from "@/types/finance";
+import CategoryIcon from "@/components/ui/category-icon";
+import { Colors, FontSize, Radius, Shadow, Spacing } from "@/theme";
+import type { CategoryIconName } from "@/types/finance";
 
 interface ManageRowProps {
-  icon: IconName;
+  icon: CategoryIconName;
   /** Accent for the icon tile. */
   color: string;
   title: string;
@@ -24,7 +25,7 @@ export default function ManageRow({ icon, color, title, subtitle, onPress }: Man
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={[styles.iconTile, { backgroundColor: `${color}26` }]}>
-        <Ionicons name={icon} size={20} color={color} />
+        <CategoryIcon name={icon} size={22} color={color} />
       </View>
       <View style={styles.text}>
         <Text style={styles.title} numberOfLines={1}>
@@ -47,10 +48,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.md,
     padding: Spacing.md,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderRadius: Radius.xl,
     backgroundColor: Colors.surface,
+    ...Shadow.card,
   },
   pressed: {
     backgroundColor: Colors.surfaceElevated,

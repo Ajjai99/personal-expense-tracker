@@ -85,7 +85,7 @@ export default function OptionSheet<T extends string>({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    backgroundColor: Colors.overlay,
   },
   sheet: {
     maxHeight: "70%",
