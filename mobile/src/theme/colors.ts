@@ -75,6 +75,9 @@ export const Colors = {
   /** Track of a switch that is off: dark enough (3.4:1) for the white thumb to show on white. */
   switchTrackOff: "#8C8B96",
 
+  /** Inside of the launch-animation wallet, a step lighter than its charcoal pocket. */
+  walletInner: "#2B2B33",
+
   /** Dimmed backdrop behind dialogs and bottom sheets. */
   overlay: "rgba(23, 23, 23, 0.45)",
 } as const;
