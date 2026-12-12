@@ -1,7 +1,9 @@
 import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useReducedMotion } from "react-native-reanimated";
 
+import LaunchAnimation from "@/components/layout/launch-animation";
 import AppDialog from "@/components/ui/app-dialog";
 import Toast from "@/components/ui/toast";
 import { useAuthStore } from "@/store/auth-store";
@@ -29,14 +31,19 @@ export default function RootLayout() {
   // A new account sees the welcome setup until it's finished or skipped.
   const needsSetup = useAuthStore((state) => state.user?.onboardingCompleted === false);
   const restoreSession = useAuthStore((state) => state.restoreSession);
+  // The wallet launch animation plays on every cold start, unless the phone
+  // asks for reduced motion.
+  const reduceMotion = useReducedMotion();
+  const [showLaunch, setShowLaunch] = useState(!reduceMotion);
 
   useEffect(() => {
     void restoreSession();
   }, [restoreSession]);
 
+  // Without the animation, keep the native splash until the session is known.
   useEffect(() => {
-    if (status !== "restoring") SplashScreen.hide();
-  }, [status]);
+    if (!showLaunch && status !== "restoring") SplashScreen.hide();
+  }, [showLaunch, status]);
 
   return (
     <>
@@ -77,6 +84,15 @@ export default function RootLayout() {
       <Toast />
       {/* Themed confirmation dialogs (showDialog), above everything else. */}
       <AppDialog />
+
+      {/* Starts on the same frame as the native splash, which it then replaces. */}
+      {showLaunch && (
+        <LaunchAnimation
+          ready={status !== "restoring"}
+          onShown={() => SplashScreen.hide()}
+          onFinish={() => setShowLaunch(false)}
+        />
+      )}
     </>
   );
 }
